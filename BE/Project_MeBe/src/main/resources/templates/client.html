@@ -1,0 +1,98 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'/>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            font-size: 16px;
+            color: #333;
+            background-color: #f9f9f9;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+        .header {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .content {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        .content p {
+            margin: 0 0 10px;
+        }
+        .button-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: 500;
+            border-radius: 6px;
+            background-color: #f97316;
+            color: #ffffff;
+            text-decoration: none;
+            transition: background-color 0.3s;
+        }
+        .button:hover {
+            background-color: #e67e22;
+        }
+        .note {
+            font-size: 14px;
+            color: #e74c3c;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #888;
+        }
+        .footer a {
+            color: #888;
+            text-decoration: none;
+        }
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header" th:text="${'Xin chào, ' + firstName + ' ' + lastName}"></div>
+    <div class="content">
+        <p>Chúng tôi gửi thông tin truy cập hệ thống của bạn:</p>
+        <p th:text="${'- Tên truy cập: ' + username}"></p>
+        <p th:text="${'- Mật khẩu truy cập tạm thời: ' + password}"></p>
+        <p> Bạn có thể đăng nhặp vào và thay đổi thành mật khẩu mong muốn với mật khẩu đã cấp.</p>
+        <p>Lưu ý: Đây là mật khẩu mặc định được tạo bởi hệ thống và chỉ có giá trị trong vòng 15p! Bạn vui lòng đổi lại để đảm bảo an toàn thông tin.</p>
+        <div class="button-container">
+            <a href="http://14.225.253.116/signin" class="button">Change Password</a>
+        </div>
+    </div>
+    <div class="note">Đây là email tự động, vui lòng không trả lời.</div>
+    <div class="footer">
+        <p>&copy; <span th:text="${#dates.format(today, 'yyyy')}">2024</span> Shop <a href="http://14.225.253.116" target="_blank">MẸ VÀ BÉ</a>.</p>
+        <a href="http://14.225.253.116" target="_blank" class="unsubscribe">Xem shop tại đây</a>
+    </div>
+</div>
+</body>
+</html>

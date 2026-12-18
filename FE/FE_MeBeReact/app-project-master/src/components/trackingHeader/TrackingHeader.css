@@ -1,0 +1,43 @@
+/* Tracking header (Status) */
+.tracking-header {
+    display: flex;
+    justify-content: space-around;
+    font-size: 18px;
+    border: 1px solid black;
+    padding: 10px;
+    cursor: pointer;
+}
+
+.tracking-header span {
+    position: relative;
+    padding: 5px 0;
+    overflow: hidden;
+}
+
+.tracking-header span::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 3px;
+    display: block;
+    right: 0;
+    background: #c2b57f;
+    transition: width 0.6s ease, right 0.6s ease;
+}
+
+.tracking-header span.active::after {
+    width: 100%;
+    right: 0;
+    left: 0;
+}
+
+.tracking-header span:hover {
+    color: #8f8f36;
+    transition: all 0.3s;
+}
+
+.tracking-header .active {
+    color: #c2b57f;
+    /* Change to the color you want for the active span */
+    font-weight: bold;
+}

@@ -1,0 +1,106 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns:th="http://www.thymeleaf.org" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'/>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            font-size: 16px;
+            color: #333;
+            background-color: #f9f9f9;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: #ffffff;
+            padding: 30px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+        .header {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .content {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        .content p {
+            margin: 0 0 10px;
+        }
+        .content ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        .content ul li {
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .content ul li .product-info {
+            display: flex;
+            align-items: center;
+        }
+        .content ul li img {
+            max-width: 100px;
+            height: auto;
+            display: block;
+            margin-right: 20px;
+        }
+        .note {
+            font-size: 14px;
+            color: #e74c3c;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #888;
+        }
+        .footer a {
+            color: #888;
+            text-decoration: none;
+        }
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header" th:text="${'Xin chào, ' + firstName + ' ' + lastName}"></div>
+    <div class="content">
+        <p>Đơn hàng của bạn đã được đặt thành công với mã đơn hàng: <strong><span th:text="${orderCode}"></span></strong></p>
+        <p>Địa chỉ giao: <strong><span th:text="${shipAddress}"></span></strong></p>
+        <p>Chi tiết đơn hàng:</p>
+        <ul th:each="detail : ${orderDetails}">
+            <li>
+                <div class="product-info">
+                    <img th:src="${detail.product.images}" alt="Product Image"/>
+                    <div>
+                        <p th:text="${'Sản phẩm: ' + detail.product.name}"></p>
+                        <p th:text="${'Số lượng: ' + detail.quantity}"></p>
+                        <p th:text="${'Giá: ' + #numbers.formatDecimal(detail.price, 0, 0)}"></p>
+                    </div>
+                </div>
+            </li>
+        </ul>
+        <p><strong>Tổng số tiền:</strong> <span th:text="${#numbers.formatDecimal(totalAmount, 0, 0)}"></span></p>
+    </div>
+    <div class="note">Đây là email tự động, vui lòng không trả lời.</div>
+    <div class="footer">
+        <p>&copy; <span th:text="${#dates.format(today, 'yyyy')}">2024</span> Shop <a href="http://14.225.253.116" target="_blank">MẸ VÀ BÉ</a>.</p>
+        <a href="http://14.225.253.116" target="_blank" class="unsubscribe">Xem shop tại đây</a>
+    </div>
+</div>
+</body>
+</html>
