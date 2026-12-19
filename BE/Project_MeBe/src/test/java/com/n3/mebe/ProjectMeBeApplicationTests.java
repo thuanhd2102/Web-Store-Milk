@@ -1,6 +1,11 @@
 package com.n3.mebe;
 
+import com.n3.mebe.catalog.service.IProductService;
 import org.junit.jupiter.api.Tag;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,5 +43,30 @@ class ProjectMeBeApplicationTests {
 
         assertThat(categories).isEqualTo(3);
         assertThat(products).isPositive();
+    }
+
+    @Autowired
+    private IProductService productService;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Test
+    void reserveAndReleaseStock_runOnSqlServer_andBumpVersion() {
+        Map<String, Object> before = jdbcTemplate.queryForMap(
+                "SELECT TOP 1 product_id, quantity, [version] FROM product WHERE quantity >= 2 ORDER BY product_id");
+        int id = ((Number) before.get("product_id")).intValue();
+        int quantity = ((Number) before.get("quantity")).intValue();
+        long version = ((Number) before.get("version")).longValue();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+
+        tx.executeWithoutResult(s -> productService.reserveStock(Map.of(id, 2)));
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
+                .isEqualTo(quantity - 2);
+        assertThat(jdbcTemplate.queryForObject("SELECT [version] FROM product WHERE product_id = ?", Long.class, id))
+                .isGreaterThan(version);
+
+        tx.executeWithoutResult(s -> productService.releaseStock(id, 2));
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
+                .isEqualTo(quantity);
     }
 }

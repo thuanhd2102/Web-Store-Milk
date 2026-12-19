@@ -29,12 +29,21 @@ import com.n3.mebe.order.repository.*;
 import com.n3.mebe.payment.repository.*;
 import com.n3.mebe.voucher.repository.*;
 import com.n3.mebe.wishlist.repository.*;
+import com.n3.mebe.order.dto.request.OrderUserCreateRequest;
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
+import com.n3.mebe.order.event.OrderPlacedEvent;
+import com.n3.mebe.order.service.IOrderPricingService;
+import com.n3.mebe.order.service.IOrderPricingService.OrderQuote;
+import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
+import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.payment.service.IPaymentService;
-import com.n3.mebe.notification.service.ISendMailService;
-import com.n3.mebe.catalog.service.impl.ProductService;
-import com.n3.mebe.user.service.impl.UserService;
+import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.voucher.service.IVoucherService;
+import com.n3.mebe.voucher.service.VoucherDiscount;
 import com.n3.mebe.shared.util.DataUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.stereotype.Service;
@@ -42,6 +51,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.List;
 
@@ -61,11 +71,15 @@ public class OrderService implements IOrderService {
 
     private final IUserRepository iUserRepository;
 
-    private final UserService userService;
+    private final IUserService userService;
 
-    private final ProductService productService;
+    private final IProductService productService;
 
-    private final ISendMailService sendMailService;
+    private final IOrderPricingService pricingService;
+
+    private final IVoucherService voucherService;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     private final IPaymentService paymentService;
 
@@ -120,18 +134,11 @@ public class OrderService implements IOrderService {
 
     // <editor-fold default state="collapsed" desc="cancelOrderDetails">
     private void cancelOrderDetails(List<OrderDetail> items) {
+        // Trả kho bằng UPDATE nguyên tử (cộng quantity, trừ totalSold, đặt "Còn hàng"),
+        // không đọc-sửa-ghi entity nên không đè lên đơn khác đang trừ kho cùng lúc
         for (OrderDetail item : items) {
-
-            Product product = item.getProduct();
-            //cộng số lượng đã bán
-            int totalSold = product.getTotalSold() - item.getQuantity();
-            product.setTotalSold(totalSold);
-            //trả lại số lượng đã bán
-            int quantity = product.getQuantity() + item.getQuantity();
-            product.setQuantity(quantity);
-            product.setStatus(ProductStatus.IN_STOCK);
-            productRepository.save(product);
-    }
+            productService.releaseStock(item.getProduct().getProductId(), item.getQuantity());
+        }
     }// </editor-fold>
 
 
@@ -141,68 +148,93 @@ public class OrderService implements IOrderService {
      *
      */
 
-    // <editor-fold default state="collapsed" desc="Create Orders">
+    // <editor-fold default state="collapsed" desc="Place Order">
+    /**
+     * Use case đặt hàng, tất cả trong MỘT transaction: tính tiền từ DB, trừ kho nguyên tử,
+     * dùng lượt voucher, tạo đơn + chi tiết + payment. Lỗi ở bất kỳ bước nào thì rollback toàn bộ
+     * (không còn cảnh trừ kho rồi tự cộng lại trong controller).
+     * Mail xác nhận gửi qua {@link OrderPlacedEvent} SAU khi commit, nên SMTP lỗi không làm hỏng đơn.
+     *
+     * Với thanh toán online, chỉ gọi hàm này sau khi cổng thanh toán đã báo thành công.
+     */
     @Override
     @Transactional
-    public boolean createOrder(OrderRequest orderRequest) {
-        boolean check = false;
+    public Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, String transactionReference) {
+        if (paymentMethod == null) {
+            throw new IllegalArgumentException("paymentMethod is required");
+        }
+        Map<Integer, Integer> quantities = pricingService.normalizeItems(request.getItem());
 
-        User user = new User();
         Order order = new Order();
+        Integer buyerId = applyBuyer(order, request);
 
-        // Neu khong phai la guest thi kiem User bang ID
-        if (orderRequest.getGuest() != null){
-            // lay guess tu request
-            order.setUser(null);
-            order.setFirstName(orderRequest.getGuest().getFirstName());
-            order.setLastName(orderRequest.getGuest().getLastName());
-            order.setEmail(orderRequest.getGuest().getEmail());
-            order.setPhoneNumber(orderRequest.getGuest().getPhoneNumber());
-        }else {
-            user = userService.getUserById(orderRequest.getUserId());
-            order.setUser(user);
-            order.setFirstName(user.getFirstName());
-            order.setLastName(user.getLastName());
-            order.setEmail(user.getEmail());
-            order.setPhoneNumber(user.getPhoneNumber());
-        }
+        PricedCart cart = pricingService.priceItems(quantities);
+        productService.reserveStock(quantities);
+        VoucherDiscount voucher = request.getVoucherId() > 0
+                ? voucherService.applyForOrder(request.getVoucherId(), cart.subtotal(), buyerId)
+                : null;
+        OrderQuote quote = OrderPricingService.toQuote(cart, voucher);
 
-
-        // Chỉ chấp nhận trạng thái ban đầu "Chờ xác nhận" (COD) hoặc "Đang được xử lý" (VNPay)
-        if (orderRequest.getStatus() == OrderStatus.PENDING_CONFIRMATION
-                || orderRequest.getStatus() == OrderStatus.PROCESSING) {
-            order.setStatus(orderRequest.getStatus());
-        }
-        //   order.setVoucher(); --> chua them vao
-
-
-        String code_order;
-        do {
-            code_order = DataUtils.generateCode(8);
-        } while (orderRepository.existsByOrderCode(code_order));
-        // Mỗi đơn hàng có 1 code riêng
-        order.setOrderCode(code_order);
-        
-        order.setShipAddress(orderRequest.getShipAddress());
-        order.setTotalAmount(orderRequest.getTotalAmount());
-        order.setOrderType(orderRequest.getOrderType());
-        order.setPaymentStatus(orderRequest.getPaymentStatus());
-        order.setNote(orderRequest.getNote());
-
+        boolean cod = paymentMethod == PaymentMethod.COD;
+        order.setStatus(cod ? OrderStatus.PENDING_CONFIRMATION : OrderStatus.PROCESSING);
+        order.setPaymentStatus(cod ? PaymentStatus.UNPAID : PaymentStatus.PAID);
+        order.setOrderType(paymentMethod);
+        order.setVoucher(voucher != null ? voucher.voucher() : null);
+        order.setTotalAmount(quote.total());
+        order.setOrderCode(newOrderCode());
+        order.setShipAddress(request.getShipAddress());
+        order.setNote(request.getNote());
         Date now = new Date();
-
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
         orderRepository.save(order);
 
-        saveOrderDetails(orderRequest.getItem(), order);
-        paymentService.savePayment(order , orderRequest.getTransactionReference());
-        sendMailService.createSendEmailVerifyOrder(order);
-        check = true;
+        List<OrderDetail> details = new ArrayList<>();
+        for (PricedLine line : cart.lines()) {
+            OrderDetail detail = new OrderDetail();
+            detail.setOrder(order);
+            detail.setProduct(line.product());
+            detail.setQuantity(line.quantity());
+            detail.setPrice(line.price());
+            detail.setSalePrice(line.unitPrice());
+            details.add(detail);
+        }
+        orderDetailsRepository.saveAll(details);
+        order.setOrderDetails(details);
 
+        paymentService.savePayment(order, transactionReference);
+        eventPublisher.publishEvent(new OrderPlacedEvent(order.getOrderId()));
+        return order;
+    }
 
-        return check;
-    }// </editor-fold>
+    /** Điền thông tin người mua lên đơn. Trả về userId của member, null nếu là khách vãng lai. */
+    private Integer applyBuyer(Order order, PlaceOrderRequest request) {
+        OrderUserCreateRequest guest = request.getGuest();
+        if (guest != null) {
+            order.setUser(null);
+            order.setFirstName(guest.getFirstName());
+            order.setLastName(guest.getLastName());
+            order.setEmail(guest.getEmail());
+            order.setPhoneNumber(guest.getPhoneNumber());
+            return null;
+        }
+        User user = userService.getUserById(request.getUserId());
+        order.setUser(user);
+        order.setFirstName(user.getFirstName());
+        order.setLastName(user.getLastName());
+        order.setEmail(user.getEmail());
+        order.setPhoneNumber(user.getPhoneNumber());
+        return user.getUserId();
+    }
+
+    private String newOrderCode() {
+        String code;
+        do {
+            code = DataUtils.generateCode(8);
+        } while (orderRepository.existsByOrderCode(code));
+        return code;
+    }
+    // </editor-fold>
 
     // <editor-fold default state="collapsed" desc="Update Orders">
     @Override

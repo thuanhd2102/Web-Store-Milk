@@ -61,6 +61,11 @@ public class Product {
     @Column(name = "updated_at")
     private Date updateAt;
 
+    // Optimistic locking: admin sửa sản phẩm cùng lúc với đơn hàng trừ kho -> 1 bên nhận 409
+    @Version
+    @Column(name = "[version]")
+    private Long version;
+
     @OneToMany(mappedBy = "product")
     private Set<Review> reviewsProducts;
 

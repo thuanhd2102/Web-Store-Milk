@@ -5,19 +5,17 @@ import lombok.RequiredArgsConstructor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
-import com.n3.mebe.order.dto.request.OrderRequest;
-
-
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
+import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
-
-
-import com.n3.mebe.catalog.service.impl.ProductService;
 import com.n3.mebe.payment.service.impl.VNPayService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.UnsupportedEncodingException;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,12 +29,17 @@ public class VnpayController {
 
     private final VNPayService paymentService;
 
+    private final IOrderPricingService pricingService;
 
 
     @PostMapping("/create")
-    ResponseEntity<?> createPayment(@RequestBody OrderRequest request) throws UnsupportedEncodingException, JsonProcessingException {
+    ResponseEntity<?> createPayment(@Valid @RequestBody PlaceOrderRequest request) throws UnsupportedEncodingException, JsonProcessingException {
+        // Số tiền gửi sang VNPay do server tính từ giá trong DB + voucher (không dùng totalAmount của client).
+        // Báo giá cũng kiểm tra sơ bộ tồn kho để khách không trả tiền cho món đã hết.
+        Integer userId = request.getGuest() != null ? null : request.getUserId();
+        BigDecimal total = pricingService.quote(request, userId).total();
 
-        PaymentResponse response = paymentService.createPaymentUrl(request);
+        PaymentResponse response = paymentService.createPaymentUrl(request, total);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 

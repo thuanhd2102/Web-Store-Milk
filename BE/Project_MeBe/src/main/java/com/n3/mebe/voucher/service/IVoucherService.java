@@ -5,6 +5,7 @@ import com.n3.mebe.voucher.dto.request.VoucherRequest;
 import com.n3.mebe.voucher.dto.response.VoucherResponse;
 import com.n3.mebe.voucher.entity.Voucher;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface IVoucherService {
@@ -14,6 +15,15 @@ public interface IVoucherService {
     Voucher getVoucherByCode(String code);
 
     boolean checkUsedVoucher(String code, int userId);
+
+    /**
+     * Kiểm tra voucher dùng được cho đơn có tạm tính {@code subtotal} và tính tiền giảm. Không trừ lượt.
+     * @param userId id member, null nếu là khách vãng lai
+     */
+    VoucherDiscount quoteDiscount(int voucherId, BigDecimal subtotal, Integer userId);
+
+    /** Như {@link #quoteDiscount} rồi trừ 1 lượt (nguyên tử). Phải chạy trong transaction đặt hàng. */
+    VoucherDiscount applyForOrder(int voucherId, BigDecimal subtotal, Integer userId);
 
     boolean createVoucher(VoucherRequest request);
 

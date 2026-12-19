@@ -9,15 +9,17 @@ import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
 import com.n3.mebe.order.dto.request.OrderRequest;
 import com.n3.mebe.order.dto.request.OrderStatusRequest;
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.entity.PaymentStatus;
 import com.n3.mebe.order.service.IOrderDetailsService;
 import com.n3.mebe.order.service.IOrderService;
-import com.n3.mebe.catalog.service.impl.ProductService;
 import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.shared.exception.AppException;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -25,9 +27,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/order")
 @RequiredArgsConstructor
@@ -39,11 +44,14 @@ public class OrderController {
 
     private final VNPayService vnPayService;
 
-    private final ProductService productService;
     private final StringRedisTemplate stringRedisTemplate;
 
+    private final ObjectMapper objectMapper;
+
+    // Không để final: lombok.copyableAnnotations không phải lúc nào cũng chép @Value sang constructor
+    // (vd. đường dẫn project có dấu cách trên Windows) -> app không khởi động được
     @Value("${app.frontend-url}")
-    private final String frontendUrl;
+    private String frontendUrl;
 
     /**
      * Request from Client
@@ -61,99 +69,76 @@ public class OrderController {
             @RequestParam("orderRequestId") String orderRequestId,
             HttpServletResponse response) throws IOException {
 
-        // Lấy OrderRequest từ Redis
+        // Lấy PlaceOrderRequest đã lưu lúc tạo link thanh toán
         String orderRequestKey = "orderRequest:" + orderRequestId;
         String orderRequestJson = stringRedisTemplate.opsForValue().get(orderRequestKey);
         if (orderRequestJson == null) {
-            // Xử lý khi không tìm thấy OrderRequest
             response.sendRedirect(frontendUrl + "/order-error?message=Order request not found or expired");
             return;
         }
 
-        OrderRequest orderRequest;
-
+        PlaceOrderRequest orderRequest;
         try {
-            orderRequest = new ObjectMapper().readValue(orderRequestJson, OrderRequest.class);
+            orderRequest = objectMapper.readValue(orderRequestJson, PlaceOrderRequest.class);
         } catch (JsonProcessingException e) {
-            // Xử lý khi không thể parse OrderRequest
             response.sendRedirect(frontendUrl + "/order-error?message=Failed to parse order request");
             return;
         }
 
-        boolean check = productService.reduceProductQuantityList(orderRequest.getItem()); // Trừ số lượng Product
-        if(!check){
-            response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found");
-            return;
-        }
-
-        // Lấy paymentId từ params
         String paymentId = vnp_Params.get("vnp_TxnRef");
         String transactionReference = vnp_Params.get("vnp_OrderInfo");
         if (paymentId == null) {
-            // Không có paymentId trong params
-            productService.increaseProductQuantityList(orderRequest.getItem()); // Cộng lại Product
             response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found");
             return;
         }
 
-        // Kiểm tra thông tin thanh toán trong Redis
+        // Lấy và xoá khoá thanh toán trong 1 lệnh (GETDEL): VNPay/trình duyệt gọi lại URL này 2 lần
+        // thì lần sau không tìm thấy khoá, nên không tạo 2 đơn cho 1 lần thanh toán.
         String paymentKey = "payment:" + paymentId;
-        String paymentStatus = stringRedisTemplate.opsForValue().get(paymentKey);
-
+        String paymentStatus = stringRedisTemplate.opsForValue().getAndDelete(paymentKey);
         if (paymentStatus == null) {
-            // Thông tin thanh toán không tồn tại hoặc đã hết hạn
-            productService.increaseProductQuantityList(orderRequest.getItem()); // Cộng lại Product
             response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found or expired");
             return;
         }
 
+        // TODO(A5): kiểm tra chữ ký vnp_SecureHash và số tiền vnp_Amount trước khi tin kết quả này
         boolean paymentSuccess = vnPayService.handleVNPayResponse(vnp_Params);
-
-        if (paymentSuccess) {
-            // Lưu order vào cơ sở dữ liệu
-            orderRequest.setTransactionReference(transactionReference);
-            orderRequest.setPaymentStatus(PaymentStatus.PAID);
-            boolean success = orderService.createOrder(orderRequest);
-
-            // Sau khi lưu order, xóa thông tin thanh toán khỏi Redis
-            stringRedisTemplate.delete(paymentKey);
-
-            // Chuyển hướng đến trang thành công
-            response.sendRedirect(frontendUrl + "/order-success");
-        } else {
-            productService.increaseProductQuantityList(orderRequest.getItem()); // Cộng lại Product
-            // Chuyển hướng đến trang thất bại
+        if (!paymentSuccess) {
             response.sendRedirect(frontendUrl + "/order-error?message=Payment failed");
+            return;
+        }
+
+        try {
+            // Kiểm tra kho, tính tiền, trừ kho, tạo đơn: 1 transaction, lỗi thì rollback hết
+            orderService.placeOrder(orderRequest, PaymentMethod.VNPAY, transactionReference);
+            stringRedisTemplate.delete(orderRequestKey);
+            response.sendRedirect(frontendUrl + "/order-success");
+        } catch (AppException e) {
+            // Khách đã trả tiền nhưng không tạo được đơn (vd. vừa hết hàng): cần hoàn tiền thủ công
+            log.error("VNPay đã thanh toán (txnRef={}, ref={}) nhưng không tạo được đơn: {}",
+                    paymentId, transactionReference, e.getErrorCode());
+            response.sendRedirect(frontendUrl + "/order-error?message="
+                    + URLEncoder.encode(e.getErrorCode().getMessage(), StandardCharsets.UTF_8));
         }
     }
 
 
     // Create order cod
     @PostMapping("/create_cod")
-    public ResponseEntity<TransactionStatusDTO> createOrderByCOD(@RequestBody OrderRequest orderRequest, HttpServletResponse response) throws IOException {
+    public ResponseEntity<TransactionStatusDTO> createOrderByCOD(@Valid @RequestBody PlaceOrderRequest orderRequest) {
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
-
-        boolean check = productService.reduceProductQuantityList(orderRequest.getItem()); // Trừ số lượng Product
-        if(!check){
-            response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found");
-            transactionStatusDTO.setStatus("No");
-            transactionStatusDTO.setMessage("Product quantity out");
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(transactionStatusDTO);
-        }
-
-        // lưu order vào cơ sở dữ liệu
-        orderRequest.setOrderType(PaymentMethod.COD);
-        boolean success = orderService.createOrder(orderRequest);
-        if (success) {
+        try {
+            Order order = orderService.placeOrder(orderRequest, PaymentMethod.COD, null);
             transactionStatusDTO.setStatus("Ok");
             transactionStatusDTO.setMessage("Create Order successfully processed");
-        } else {
+            transactionStatusDTO.setData(order.getOrderCode());
+            return ResponseEntity.ok(transactionStatusDTO);
+        } catch (AppException e) {
+            // Hết hàng, voucher không hợp lệ...: transaction đã rollback, kho không bị trừ
             transactionStatusDTO.setStatus("No");
-            transactionStatusDTO.setMessage("Create Order failed");
-            productService.increaseProductQuantityList(orderRequest.getItem()); // Cộng lại Product
+            transactionStatusDTO.setMessage(e.getErrorCode().getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(transactionStatusDTO);
         }
-
-        return ResponseEntity.status(success ? HttpStatus.OK : HttpStatus.BAD_REQUEST).body(transactionStatusDTO);
     }
 
     // Update order by id

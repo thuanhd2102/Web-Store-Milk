@@ -2,6 +2,8 @@ package com.n3.mebe.shared.exception;
 
 
 import com.n3.mebe.shared.dto.ApiResponse;
+import jakarta.persistence.OptimisticLockException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,19 @@ public class GlobalExceptionHandler {
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(apiResponse);
     }
+    // @Version lệch: bản ghi đã bị request khác sửa trong lúc này -> 409, client tải lại rồi thử lại
+    @ExceptionHandler(value = {ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    ResponseEntity<ApiResponse<Object>> handleOptimisticLock(Exception e) {
+        ApiResponse<Object> apiResponse = ApiResponse.builder()
+                .status(HttpStatus.CONFLICT.value())
+                .message(ErrorCode.CONCURRENT_MODIFICATION.getMessage())
+                .data(null)
+                .pageSize(null)
+                .currentPage(null)
+                .build();
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiResponse);
+    }
+
     // JSON sai định dạng hoặc giá trị enum không hợp lệ (vd. status = "abc")
     @ExceptionHandler(value = {HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiResponse<Object>> handleBadRequest(Exception e) {

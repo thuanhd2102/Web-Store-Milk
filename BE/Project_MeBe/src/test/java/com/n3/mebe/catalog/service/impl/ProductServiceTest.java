@@ -3,16 +3,25 @@ package com.n3.mebe.catalog.service.impl;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,36 +38,40 @@ class ProductServiceTest {
     private ProductService productService;
 
     @Test
-    void reduceProductQuantity_notEnoughStock_returnsFalse() {
-        givenProduct(product(1, ProductStatus.IN_STOCK));
+    void reserveStock_locksRowsInProductIdOrder_thenMarksEmptyOnes() {
+        Map<Integer, Integer> items = new LinkedHashMap<>();
+        items.put(30, 1);
+        items.put(10, 2);
+        when(productRepository.reserveStock(anyInt(), anyInt())).thenReturn(1);
 
-        boolean result = productService.reduceProductQuantity(2, PRODUCT_ID);
+        productService.reserveStock(items);
 
-        assertThat(result).isFalse();
-        verify(productRepository, never()).save(any());
+        InOrder order = inOrder(productRepository);
+        order.verify(productRepository).reserveStock(10, 2);
+        order.verify(productRepository).reserveStock(30, 1);
+        order.verify(productRepository).markStatusWhenEmpty(items.keySet(), ProductStatus.OUT_OF_STOCK);
     }
 
     @Test
-    void reduceProductQuantity_lastItems_marksOutOfStock() {
-        Product product = givenProduct(product(2, ProductStatus.IN_STOCK));
+    void reserveStock_notEnoughStock_throwsAndStops() {
+        Map<Integer, Integer> items = new LinkedHashMap<>();
+        items.put(10, 2);
+        items.put(20, 1);
+        when(productRepository.reserveStock(10, 2)).thenReturn(0);
 
-        boolean result = productService.reduceProductQuantity(2, PRODUCT_ID);
-
-        assertThat(result).isTrue();
-        assertThat(product.getQuantity()).isZero();
-        assertThat(product.getStatus()).isEqualTo(ProductStatus.OUT_OF_STOCK);
-        verify(productRepository).save(product);
+        assertThatThrownBy(() -> productService.reserveStock(items))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PRODUCT_QUANTITY_END);
+        verify(productRepository, never()).reserveStock(20, 1);
+        verify(productRepository, never()).markStatusWhenEmpty(anyCollection(), any());
     }
 
     @Test
-    void increaseProductQuantity_outOfStock_marksInStock() {
-        Product product = givenProduct(product(0, ProductStatus.OUT_OF_STOCK));
+    void releaseStock_restocksAsInStock() {
+        productService.releaseStock(PRODUCT_ID, 3);
 
-        productService.increaseProductQuantity(3, PRODUCT_ID);
-
-        assertThat(product.getQuantity()).isEqualTo(3);
-        assertThat(product.getStatus()).isEqualTo(ProductStatus.IN_STOCK);
-        verify(productRepository).save(product);
+        verify(productRepository).releaseStock(PRODUCT_ID, 3, ProductStatus.IN_STOCK);
     }
 
     @Test

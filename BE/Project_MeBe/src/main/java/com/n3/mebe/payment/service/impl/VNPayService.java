@@ -5,7 +5,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.util.VNPayUtils;
-import com.n3.mebe.order.dto.request.OrderRequest;
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
+import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -33,10 +34,11 @@ public class VNPayService {
 
     // <editor-fold default state="collapsed" desc="createPaymentUrl">
     @Transactional
-    public PaymentResponse createPaymentUrl(OrderRequest orderRequest) throws UnsupportedEncodingException, JsonProcessingException {
+    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount) throws UnsupportedEncodingException, JsonProcessingException {
 
-        String orderType = orderRequest.getOrderType() != null ? orderRequest.getOrderType().getLabel() : null;
-        long amount = orderRequest.getTotalAmount().multiply(BigDecimal.valueOf(100)).longValue(); // Định dạng của VNPay 100L = 10000
+        String orderType = PaymentMethod.VNPAY.getLabel();
+        // totalAmount do server tính (IOrderPricingService), không lấy từ client
+        long amount = totalAmount.multiply(BigDecimal.valueOf(100)).longValueExact(); // Định dạng của VNPay 100L = 10000
         String bankCode = "NCB";
 
         String vnp_TxnRef = VNPayUtils.getRandomNumber(8);

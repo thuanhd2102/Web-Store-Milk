@@ -38,6 +38,15 @@ public enum ErrorCode {
     SUB_CATEGORY_SLUG_EXIST(1031, "Slug SubCate đã tồn tại"),
     EMAIL_HAVE_ACCOUNT(1032, "Email đã có tài khoản đăng ký, vui lòng chuyển sang trang nhập hoặc nhập email mới"),
     PASSWORD_TIME_OUT(1033, "Mật khẩu tạm thời đã hết hạn!"),
+    INVALID_ORDER_ITEM(1034, "Danh sách sản phẩm đặt hàng không hợp lệ"),
+    INVALID_SHIP_ADDRESS(1035, "Vui lòng nhập địa chỉ giao hàng"),
+    PRODUCT_NOT_FOR_SALE(1036, "Sản phẩm không còn được bán"),
+    VOUCHER_INACTIVE(1037, "Mã khuyến mãi đang bị tắt"),
+    VOUCHER_EXPIRED(1038, "Mã khuyến mãi chưa bắt đầu hoặc đã hết hạn"),
+    VOUCHER_OUT_OF_USES(1039, "Mã khuyến mãi đã hết lượt sử dụng"),
+    VOUCHER_MINIMUM_NOT_REACHED(1040, "Đơn hàng chưa đạt giá trị tối thiểu để dùng mã khuyến mãi"),
+    VOUCHER_INVALID(1041, "Mã khuyến mãi không hợp lệ"),
+    CONCURRENT_MODIFICATION(1042, "Dữ liệu vừa được người khác cập nhật, vui lòng tải lại và thử lại"),
 
 
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
