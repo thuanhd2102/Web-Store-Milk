@@ -55,10 +55,22 @@ Nhật ký refactor dự án Me&Be (BE: `BE/Project_MeBe`). Đọc file này đ�
 - [x] 1.2 Mọi `@ManyToOne` → LAZY, bỏ EAGER ở User (3 list) và Order.orderDetails. `hibernate.default_batch_fetch_size=50`. `spring.jpa.open-in-view=true` khai báo rõ (mục tiêu sau: tắt). `@Transactional` cho job `ProductService.updateProductStatus`, `WishListService.updateWishListStatus`. User→orders/reviews bỏ cascade ALL (xóa user không xóa lịch sử đơn).
 - [x] 1.3 DTO không chứa entity nữa: record `catalog/dto/response/ProductSummaryResponse` (thay `Product` trong ReviewResponse, OrderDetailsResponse, UserReviewResponse), `ProductSubCategoryResponse` (thay `SubCategory` trong ProductResponse, giữ field FE dùng: subCateId, name, slug, image, category.name), `VoucherResponse` thay `Voucher` trong OrderResponse/UserOrderResponse. ModelMapper skip `ProductResponse.subCategory`, map tay trong ProductMapper. `PUT /order/update/orId=`, `PUT /order/refund` trả `OrderResponse` (trước trả entity → đệ quy JSON). Sửa bug: updateOrder với guest tạo `new User()` chưa lưu; refund với code không tồn tại → NPE.
 - [x] 1.4 N+1: `IOrderRepository.findAll` @EntityGraph(user, voucher); `findWithDetailsByUserId` JOIN FETCH (tracking trong UserService); `IReviewRepository` @EntityGraph(user, product) + ReviewService dùng UserMapper (không gọi getUserByIdResponse trong vòng lặp); `IProductRepository.findAll` @EntityGraph(subCategory.category); `IWishListRepository` findAll/findByUserUserId @EntityGraph; `UserMapper` dùng `user.getListAddress()/getOrders()` (batch fetch) thay vì query repo cho từng user. Test `persistence/RepositoryQueryTest` (@DataJpaTest + H2 MODE=MSSQLServer, Hibernate Statistics đếm số câu SQL) — 6 test pass, không cần Docker.
-- [ ] 1.5 Trừ tồn kho bằng UPDATE có điều kiện + @Transactional rollback cả danh sách
-- [ ] 1.6 `@Version` (Product, Order) + migration V3 + handler 409
+- [x] 1.5 Trừ tồn kho bằng UPDATE có điều kiện + @Transactional rollback cả danh sách (Sprint 1, xem bên dưới)
+- [x] 1.6 `@Version` (Product, Order) + migration V3 + handler 409 (Sprint 1)
 - [ ] 1.7 API phân trang + lọc bằng Specification cho product
 - [ ] 1.8 Tests
+
+## Sprint 1 (plan `docs/BE_EXTENSIBILITY_PLAN.md`: A1, A2, A3, B5) — branch `refactor/sprint-1` từ `dev`
+
+- [x] A1 Đặt hàng 1 transaction: `OrderService.placeOrder(PlaceOrderRequest, PaymentMethod, txnRef)` làm hết (chuẩn hoá item → tính giá → trừ kho → voucher → lưu đơn/chi tiết/payment) trong 1 `@Transactional`. Mail gửi SAU commit: `order/event/OrderPlacedEvent` + `notification/listener/OrderPlacedMailListener` (`@TransactionalEventListener(AFTER_COMMIT)`), lỗi mail chỉ log. Controller COD trả `TransactionStatusDTO` (data = orderCode). VNPay callback dùng Redis `getAndDelete` để không tạo đơn 2 lần.
+- [x] A2 Trừ kho nguyên tử: `IProductRepository.reserveStock/releaseStock/markStatusWhenEmpty` (UPDATE có điều kiện `quantity >= :qty`, khoá theo thứ tự productId). `@Version` cho Product, Order + `V3__add_version.sql`. Optimistic lock → 409 `CONCURRENT_MODIFICATION`.
+- [x] A3 Server tự tính tiền: request mới `PlaceOrderRequest`/`OrderItemRequest` (không còn totalAmount/price/status; FE gửi field cũ thì Jackson bỏ qua). `OrderPricingService` (giá = salePrice nếu > 0, không thì price; chặn SP ngừng bán). `VoucherService.quoteDiscount/applyForOrder` kiểm tra active → hạn (Clock inject) → lượt → mức tối thiểu → đã dùng; `consumeOne` trừ lượt nguyên tử. Error code mới 1034–1042.
+- [x] B5 CI: `.github/workflows/be-ci.yml` (Java 17, `./mvnw verify -DexcludedTestGroups=none`, docker build).
+- [x] Sửa kèm: `OrderController.frontendUrl` thành field `@Value` (Lombok không copy `@Value` vào constructor trên máy có dấu cách trong đường dẫn → app không khởi động được). `/user/signup` + luồng OTP khách mở `permitAll`.
+- Tests: 53 unit test pass, gồm `StockConcurrencyTest` (50 người mua SP còn 10 → đúng 10 thành công), `VoucherServiceTest` (13), `OrderPricingServiceTest` (8). Đã chạy app thật trên SQL Server Docker: Flyway V1–V3 OK, đặt đơn COD đúng giá server, hết hàng thì rollback cả đơn.
+- Chạy local trên máy Windows này: SQL Server Docker `mebe-sqlserver` (1433), Redis riêng `mebe-redis` (6380, `.env` REDIS_PORT=6380). Cần VM option `-Djdk.net.unixdomain.tmpdir=C:/Users/Public/jtmp` (TEMP có dấu cách làm Tomcat lỗi "Unable to establish loopback connection"). Testcontainers cần `-Dapi.version=1.44` với Docker Engine 29.
+- Còn lại cho sprint sau: A5 kiểm tra chữ ký/số tiền VNPay (TODO trong `OrderController.create_vnpay`); A4 lấy userId từ JWT; hoàn tiền tay khi VNPay đã trả mà hết hàng; voucher seed FREESHIP "Fixed Amount" = 30 (có lẽ ý là 30.000đ); lỗi mail làm `/user/signup` trả 500 dù đã lưu user; FE gọi `PUT /user/signup_guest/{id}` nhưng BE là `POST /user/signup_guest`.
+- Bản nâng cấp Boot 3.5.16 / Java 25 do tool VS Code appmod tạo đang nằm trong `git stash` ("appmod java-upgrade..."), chưa ráp.
 
 ## Cấu trúc module (sau bước 0.M)
 
@@ -82,9 +94,9 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 
 - **Phase 2 / Security:**
   - `CustomJwtFilter` set Authentication rỗng, không role → mọi user có token gọi được API admin. JWT không có `exp`.
-  - `/user/signup` bị chặn (security chỉ permit `/user/register` - endpoint không tồn tại).
+  - ~~`/user/signup` bị chặn~~ → đã sửa (permit POST signup, signup_guest, send_otp_mail, check_otp).
   - `VNPayService.handleVNPayResponse` KHÔNG kiểm tra chữ ký `vnp_SecureHash` → giả mạo được kết quả thanh toán.
-  - Giá/tổng tiền đơn hàng lấy từ client (`OrderRequest.totalAmount`, `item.price`).
+  - ~~Giá/tổng tiền đơn hàng lấy từ client~~ → Sprint 1: server tự tính.
   - OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.
   - `@CrossOrigin("*")` ở mọi controller.
 - **Phase 1 / JPA:** `@Data` trên entity có quan hệ 2 chiều; `User` EAGER 3 collection; `Order` EAGER orderDetails; N+1 trong ReviewService/UserService; `deleteProduct` set status nhưng không save.

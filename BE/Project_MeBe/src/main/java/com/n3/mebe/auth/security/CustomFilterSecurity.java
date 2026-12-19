@@ -58,8 +58,14 @@ public class CustomFilterSecurity {
                         // Mở cửa tự do cho danh sách Public
                         .requestMatchers(publicEndpoints).permitAll()
 
-                        // Mở cửa riêng cho hàm Đăng ký user (Nếu có)
-                        .requestMatchers(HttpMethod.POST, "/user/register").permitAll()
+                        // Đăng ký tài khoản: người chưa đăng nhập phải gọi được.
+                        // Phải đứng TRƯỚC "/user/**".authenticated() bên dưới (Spring lấy rule khớp đầu tiên).
+                        // /user/admin/signup KHÔNG nằm ở đây: vẫn cần token.
+                        .requestMatchers(HttpMethod.POST,
+                                "/user/signup",
+                                "/user/signup_guest",
+                                "/user/send_otp_mail",
+                                "/user/check_otp").permitAll()
 
                         // 2. KHÓA CHẶT các API nhạy cảm - Bắt buộc phải có Token JWT hợp lệ mới được vào
                         .requestMatchers("/order/**", "/order_details/**", "/address/**", "/api/payment/**", "/wishlist/**", "/user/**").authenticated()
