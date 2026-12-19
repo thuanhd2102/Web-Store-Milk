@@ -1,13 +1,18 @@
 package com.n3.mebe.auth.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.n3.mebe.shared.dto.ApiResponse;
+import com.n3.mebe.shared.exception.ErrorCode;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -17,77 +22,93 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Hai lớp kiểm tra:
+ * <ol>
+ *   <li>URL (ở đây): chỉ quyết định "có cần đăng nhập không". Mặc định mọi thứ cần đăng nhập.</li>
+ *   <li>Method ({@code @PreAuthorize} trên controller): quyết định "cần quyền gì", theo permission
+ *       (vd {@code hasAuthority('product:create')}), không bao giờ theo tên role.</li>
+ * </ol>
+ * Thêm endpoint mới: chỉ cần {@code @PreAuthorize} trên method, không sửa file này
+ * (trừ khi endpoint phải mở công khai). Test {@code EndpointSecurityCoverageTest} bắt endpoint ghi dữ liệu
+ * nào quên gắn quyền.
+ */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class CustomFilterSecurity {
 
-    private final CustomUserDetailService customUserDetailService;
+    /** Ai cũng gọi được, mọi method. */
+    static final String[] PUBLIC_ENDPOINTS = {
+            "/login/**",
+            "/forgot_password/**",
+            "/signingoogle",
+            "/oauth2/**",
+            "/error"
+    };
 
+    /** Chỉ GET là công khai (xem sản phẩm, danh mục, voucher). Tạo/sửa/xoá cần đăng nhập + quyền. */
+    static final String[] PUBLIC_GET_ENDPOINTS = {
+            "/category/**",
+            "/sub_category/**",
+            "/product/**",
+            "/voucher/**"
+    };
+
+    /** Đăng ký tài khoản: người chưa đăng nhập phải gọi được. /user/admin/signup KHÔNG nằm ở đây. */
+    static final String[] PUBLIC_POST_ENDPOINTS = {
+            "/user/signup",
+            "/user/signup_guest",
+            "/user/send_otp_mail",
+            "/user/check_otp"
+    };
+
+    private final CustomUserDetailService customUserDetailService;
     private final CustomJwtFilter customJwtFilter;
+    private final ObjectMapper objectMapper;
 
     @Bean
     public AuthenticationManager authenticationManager(HttpSecurity httpSecurity) throws Exception {
-        AuthenticationManagerBuilder authenticationManagerBuilder = httpSecurity
-                .getSharedObject(AuthenticationManagerBuilder.class);
-        authenticationManagerBuilder.userDetailsService(customUserDetailService).passwordEncoder(passwordEncoder());
-        return authenticationManagerBuilder.build();
+        AuthenticationManagerBuilder builder = httpSecurity.getSharedObject(AuthenticationManagerBuilder.class);
+        builder.userDetailsService(customUserDetailService).passwordEncoder(passwordEncoder());
+        return builder.build();
     }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-
-        // 1. CHỈ đưa các API không cần đăng nhập vào đây (Xem sản phẩm, Đăng nhập, Quên mật khẩu)
-        String[] publicEndpoints = {
-                "/login/**",
-                "/forgot_password/**",
-                "/signingoogle",
-                "/oauth2/**",
-                "/category/**",
-                "/sub_category/**",
-                "/product/**",
-                "/voucher/**"
-        };
-
-        http.cors(Customizer.withDefaults()) // Đã bật CORS chuẩn
-                // Sử dụng Lambda DSL (Cú pháp chuẩn của Spring Boot 3)
+        http.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
                 .authorizeHttpRequests(auth -> auth
-                        // Mở cửa tự do cho danh sách Public
-                        .requestMatchers(publicEndpoints).permitAll()
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_GET_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
+                        .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex
+                        // Chưa đăng nhập / token hết hạn -> 401 (FE chuyển sang trang đăng nhập)
+                        .authenticationEntryPoint((req, res, e) -> writeError(res, ErrorCode.UNAUTHENTICATED))
+                        .accessDeniedHandler((req, res, e) -> writeError(res, ErrorCode.ACCESS_DENIED)));
 
-                        // Đăng ký tài khoản: người chưa đăng nhập phải gọi được.
-                        // Phải đứng TRƯỚC "/user/**".authenticated() bên dưới (Spring lấy rule khớp đầu tiên).
-                        // /user/admin/signup KHÔNG nằm ở đây: vẫn cần token.
-                        .requestMatchers(HttpMethod.POST,
-                                "/user/signup",
-                                "/user/signup_guest",
-                                "/user/send_otp_mail",
-                                "/user/check_otp").permitAll()
-
-                        // 2. KHÓA CHẶT các API nhạy cảm - Bắt buộc phải có Token JWT hợp lệ mới được vào
-                        .requestMatchers("/order/**", "/order_details/**", "/address/**", "/api/payment/**", "/wishlist/**", "/user/**").authenticated()
-
-                        // (Tùy chọn) Phân quyền: Chỉ Admin mới được quyền thêm/sửa/xóa Category
-                        // .requestMatchers(HttpMethod.POST, "/category/**").hasRole("ADMIN")
-
-                        // Bất kỳ Request nào khác đi lạc vào cũng đều phải bắt chứng thực
-                        .anyRequest().authenticated()
-                );
-
-        // Cấu hình OAuth2 login nếu cần
-        // http.oauth2Login(Customizer.withDefaults());
-
-        // Đặt Filter kiểm tra JWT lên trước Filter mặc định của Spring
         http.addFilterBefore(customJwtFilter, UsernamePasswordAuthenticationFilter.class);
-
         return http.build();
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private void writeError(HttpServletResponse response, ErrorCode code) throws IOException {
+        response.setStatus(code.getHttpStatus().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        objectMapper.writeValue(response.getOutputStream(), ApiResponse.builder()
+                .status(code.getHttpStatus().value())
+                .message(code.getMessage())
+                .build());
     }
 }

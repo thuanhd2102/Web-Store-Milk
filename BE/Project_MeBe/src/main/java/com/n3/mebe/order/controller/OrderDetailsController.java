@@ -1,5 +1,7 @@
 package com.n3.mebe.order.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.order.dto.request.OrderDetailsRequest;
@@ -24,6 +26,7 @@ public class OrderDetailsController {
      *
      */
 
+    @PreAuthorize("@access.can('order:read', 'order', #orderId)")
     @GetMapping("/list/orderId={id}")
     List<OrderDetailsResponse> getListOrderDetailsByOrderId(@PathVariable("id") int orderId) {
         return orderDetailsService.getOrderDetailsById(orderId);

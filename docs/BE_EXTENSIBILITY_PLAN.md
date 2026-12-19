@@ -196,12 +196,12 @@ Low-code thật sự thường cần cả **phạm vi**: nhân viên chỉ xem �
 
 ### 4.9 Việc cần làm (gộp vào giai đoạn A4 và C)
 
-- [ ] IAM1. Khai báo permission cho từng module + `PermissionProvider`; đồng bộ bảng `permission` lúc khởi động.
-- [ ] IAM2. Migration `role`, `role_permission`, `user_role`, `permission_audit`; chuyển dữ liệu từ `user.role`.
-- [ ] IAM3. `UserDetailsService` / JWT converter nạp authorities từ role → permission (có cache Redis).
-- [ ] IAM4. Gắn `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu và endpoint admin; `PermissionEvaluator` cho quyền `:own`.
-- [ ] IAM5. API quản trị role/quyền + `GET /me/permissions`; audit log.
-- [ ] IAM6. Test: mỗi endpoint có ít nhất 1 test "có quyền → 2xx" và 1 test "không quyền → 403". Có thể sinh tự động từ danh sách permission.
+- [x] IAM1. Khai báo permission cho từng module + `PermissionProvider`; đồng bộ bảng `permission` lúc khởi động.
+- [x] IAM2. Migration `role`, `role_permission`, `user_role`, `permission_audit`; chuyển dữ liệu từ `user.role`.
+- [x] IAM3. `UserDetailsService` / JWT converter nạp authorities từ role → permission (có cache Redis).
+- [x] IAM4. Gắn `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu và endpoint admin; `PermissionEvaluator` cho quyền `:own`.
+- [x] IAM5. API quản trị role/quyền + `GET /me/permissions`; audit log.
+- [x] IAM6. Test: mỗi endpoint có ít nhất 1 test "có quyền → 2xx" và 1 test "không quyền → 403". Có thể sinh tự động từ danh sách permission.
 
 ---
 

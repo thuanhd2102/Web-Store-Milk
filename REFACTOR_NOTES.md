@@ -72,6 +72,22 @@ Nhật ký refactor dự án Me&Be (BE: `BE/Project_MeBe`). Đọc file này đ�
 - Còn lại cho sprint sau: A5 kiểm tra chữ ký/số tiền VNPay (TODO trong `OrderController.create_vnpay`); A4 lấy userId từ JWT; hoàn tiền tay khi VNPay đã trả mà hết hàng; voucher seed FREESHIP "Fixed Amount" = 30 (có lẽ ý là 30.000đ); lỗi mail làm `/user/signup` trả 500 dù đã lưu user; FE gọi `PUT /user/signup_guest/{id}` nhưng BE là `POST /user/signup_guest`.
 - Bản nâng cấp Boot 3.5.16 / Java 25 do tool VS Code appmod tạo đang nằm trong `git stash` ("appmod java-upgrade..."), chưa ráp.
 
+## IAM — phân quyền động (plan mục 4: IAM1–IAM6) — branch `feature/iam` từ `refactor/sprint-1`
+
+Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
+
+- [x] IAM1 `shared/security`: `PermissionProvider`, `PermissionDefinition`, `AuthorityResolver`, `OwnershipResolver`, `AccessGuard` (bean `@access`), `CurrentUser`. Mỗi module 1 file quyền: `catalog/CatalogPermissions`, `order/OrderPermissions`, `user/UserPermissions`, `voucher/VoucherPermissions`, `iam/IamPermissions` (26 quyền). `PermissionSyncService` đồng bộ vào DB lúc khởi động (quyền bị xoá khỏi code → `is_active=0`).
+- [x] IAM2 `V4__iam.sql`: `iam_permission`, `iam_role`, `iam_role_permission`, `iam_user_role`, `iam_audit` (FK + index). Seed 4 role hệ thống, chép `[user].[role]` sang `iam_user_role`. Bảng có tiền tố `iam_` (khác plan một chút: tránh trùng từ khoá, rõ module sở hữu).
+- [x] IAM3 JWT có `uid` + `exp` (token cũ bị từ chối → đăng nhập lại 1 lần). `CustomJwtFilter` tra quyền qua `AuthorityResolver` (`IamAuthorityService`, cache Redis JSON `mebe:iam-access::{uid}`, xoá cache khi đổi role/quyền/trạng thái). User bị khoá → token mất hiệu lực ngay.
+- [x] IAM4 `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu + endpoint admin; `:own` qua `@access.can(...)` với `OwnershipResolver` cho order, order-code, review, address. Chặn đặt đơn/viết review/wishlist hộ người khác (userId trong request phải là chính mình). Security URL: chỉ `GET` catalog/voucher công khai (trước đây POST/DELETE sản phẩm, danh mục, voucher không cần đăng nhập!). 401/403 trả JSON.
+- [x] IAM5 API `/api/v1/iam/**` (permissions, roles CRUD, users/{id}/roles, audit) + `GET /api/v1/me/permissions`. Chống leo thang đặc quyền (`PrivilegeGuard`), giữ ≥1 super admin, role hệ thống không xoá/đổi mã, optimistic lock role.
+- [x] IAM6 Tests (104 unit test pass): `SecurityWebTest` (JWT thật → 401/403/200, đổi quyền có hiệu lực không cần token mới, method package-private vẫn bị chặn), `EndpointSecurityCoverageTest` (quyền gõ sai / endpoint ghi thiếu `@PreAuthorize` → đỏ), `RoleServiceTest`, `UserRoleServiceTest`, `IamAuthorityServiceTest`, `AccessGuardTest`, `PermissionCatalogTest`, `IamPersistenceTest` (JPQL + sync trên H2). Đã chạy app thật trên SQL Server: tạo role, gán, gỡ, leo thang bị chặn, đăng ký mới tự có MEMBER, audit đủ.
+- Module user không phụ thuộc iam: phát `user/event/UserAccessChangedEvent` (CREATED, ROLE_CHANGED, STATUS_CHANGED, DELETED), `iam/listener/UserAccessEventListener` xử lý trong cùng transaction. `UserService.updateRoleForAdmin` bỏ điều kiện ngược (chỉ đổi khi user đang là admin).
+- `ErrorCode` có thêm HTTP status riêng (mặc định 400): 401/403/404/409 cho lỗi phân quyền; `CONCURRENT_MODIFICATION` → 409. `GlobalExceptionHandler` map `AccessDeniedException` (trước đây rơi vào handler RuntimeException → 500). `server.error.include-stacktrace=never`.
+- Sửa kèm: đăng nhập sai username trước đây NPE → 500, giờ trả "sai tên đăng nhập hoặc mật khẩu".
+- Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
+- Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
+
 ## Cấu trúc module (sau bước 0.M)
 
 Gốc: `BE/Project_MeBe/src/main/java/com/n3/mebe/`. Mỗi module có `controller / service / service.impl / repository / entity / dto.request / dto.response / mapper`.
@@ -93,7 +109,7 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 ## Vấn đề phát hiện (để xử lý ở phase sau)
 
 - **Phase 2 / Security:**
-  - `CustomJwtFilter` set Authentication rỗng, không role → mọi user có token gọi được API admin. JWT không có `exp`.
+  - ~~`CustomJwtFilter` set Authentication rỗng; JWT không có `exp`~~ → đã sửa ở IAM (xem trên).
   - ~~`/user/signup` bị chặn~~ → đã sửa (permit POST signup, signup_guest, send_otp_mail, check_otp).
   - `VNPayService.handleVNPayResponse` KHÔNG kiểm tra chữ ký `vnp_SecureHash` → giả mạo được kết quả thanh toán.
   - ~~Giá/tổng tiền đơn hàng lấy từ client~~ → Sprint 1: server tự tính.

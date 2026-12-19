@@ -1,5 +1,7 @@
 package com.n3.mebe.order.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -124,6 +126,7 @@ public class OrderController {
 
 
     // Create order cod
+    @PreAuthorize("#orderRequest.guest != null or @access.isSelf(#orderRequest.userId)")
     @PostMapping("/create_cod")
     public ResponseEntity<TransactionStatusDTO> createOrderByCOD(@Valid @RequestBody PlaceOrderRequest orderRequest) {
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
@@ -142,24 +145,28 @@ public class OrderController {
     }
 
     // Update order by id
+    @PreAuthorize("hasAuthority('order:update')")
     @PutMapping("/update/orId={id}")
     public OrderResponse updateOrder(@PathVariable("id") int orId, @RequestBody OrderRequest orderRequest) {
         return orderService.updateOrder(orId, orderRequest);
     }
 
     // Update order by id
+    @PreAuthorize("hasAuthority('order:refund')")
     @PutMapping("/refund")
     public OrderResponse refundOrder(@RequestBody OrderRefundRequest request) {
         return orderService.refundOrder(request);
     }
 
     // Cancel order by id
+    @PreAuthorize("@access.can('order:cancel', 'order', #id)")
     @PutMapping("/cancel/orId={id}")
     public String cancelOrder(@PathVariable("id") int id, @RequestBody CancelOrderRequest request) {
         return orderService.cancelOrder(id, request);
     }
 
     // Cancel order by id
+    @PreAuthorize("hasAuthority('order:update')")
     @PutMapping("/status")
     public String setStatusOrder(@RequestBody OrderStatusRequest request) {
         return orderService.setStatusOrder(request);
@@ -170,29 +177,34 @@ public class OrderController {
      *
      */
 
+    @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/list")
     public List<OrderResponse> getOrdersList() {
         return orderService.getOrdersList();
     }
 
     //search Order by Email
+    @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/search_order/email/")
     public List<OrderResponse> searchOrderEmail(@RequestParam String email) {
         return orderService.getOrdersListEmail(email);
     }
 
     //search Order by phone number
+    @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/search_order/phone/")
     public List<OrderResponse> searchOrder(@RequestParam String phone) {
         return orderService.getOrdersListPhone(phone);
     }
 
     //search Order by id
+    @PreAuthorize("@access.can('order:read', 'order', #orderId)")
     @GetMapping("/oId={id}")
     public OrderResponse getOrderByID(@PathVariable("id") int orderId) {
         return orderService.getOrderResponse(orderId);
     }
 
+    @PreAuthorize("@access.can('order:read', 'order-code', #code)")
     @GetMapping("/code={code}")
     public OrderResponse getOrderByCode(@PathVariable("code") String code) {
         return orderService.getOrderCodeResponse(code);

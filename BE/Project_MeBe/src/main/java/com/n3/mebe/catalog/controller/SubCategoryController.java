@@ -1,5 +1,7 @@
 package com.n3.mebe.catalog.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,6 +30,7 @@ public class SubCategoryController  {
     private final ISubCategoryService subCategoryService;
 
 
+    @PreAuthorize("hasAuthority('category:manage')")
     @PostMapping(value = "/create_sub_cate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createCategory(
             @RequestPart( value ="img1" , required = false) MultipartFile img1,
@@ -55,6 +58,7 @@ public class SubCategoryController  {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @PreAuthorize("hasAuthority('category:manage')")
     @PutMapping(value = "/update_sub_cate/subId={id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateCategory(
             @PathVariable("id") int subId,
@@ -83,6 +87,7 @@ public class SubCategoryController  {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @PreAuthorize("hasAuthority('category:manage')")
     @DeleteMapping("/delete/subId={id}")
     public ResponseEntity<?> deleteSubCategory(@PathVariable("id") int id){
         subCategoryService.deleteSubCategory(id);

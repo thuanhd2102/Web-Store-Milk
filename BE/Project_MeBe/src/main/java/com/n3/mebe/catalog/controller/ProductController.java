@@ -1,5 +1,7 @@
 package com.n3.mebe.catalog.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +35,7 @@ public class ProductController {
      */
 
     // Create a product
+    @PreAuthorize("hasAuthority('product:create')")
     @PostMapping(value = "/create_product", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createProduct(@RequestPart("file") MultipartFile file, @RequestPart("product") String productJson) {
 
@@ -52,6 +55,7 @@ public class ProductController {
     }
 
     // Update a product by id
+    @PreAuthorize("hasAuthority('product:update')")
     @PutMapping("/update_product={id}")
     public ResponseEntity<?> updateProduct(@PathVariable("id") int id,
                                            @RequestPart(value = "file", required = false) MultipartFile file,
@@ -71,12 +75,14 @@ public class ProductController {
         return new ResponseEntity<>(responseData, HttpStatus.OK);
     }
 
+    @PreAuthorize("hasAuthority('product:update')")
     @PutMapping("/update_status/product_id={prId}")
     boolean updateStatus(@PathVariable("prId") int prId, @RequestParam ProductStatus status) {
         return productService.setStatus(prId, status);
     }
 
     // Delete product by id
+    @PreAuthorize("hasAuthority('product:delete')")
     @DeleteMapping("/delete/product_id={id}")
     String deleteProduct(@PathVariable("id") int id) {
         productService.deleteProduct(id);
@@ -84,6 +90,7 @@ public class ProductController {
     }
 
     // Delete Real product by id
+    @PreAuthorize("hasAuthority('product:delete')")
     @DeleteMapping("/delete_real/product_id={id}")
     String deleteProductReal(@PathVariable("id") int id) {
         productService.deleteProductReal(id);

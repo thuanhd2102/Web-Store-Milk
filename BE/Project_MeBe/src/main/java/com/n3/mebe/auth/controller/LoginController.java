@@ -40,13 +40,12 @@ public class LoginController {
         ResponseData responseData = new ResponseData();
 
         if (loginServiceImp.checkLogin(username, password)) {
-            String token = jwtUtilHelper.generateToken(username);
+            int userId = loginServiceImp.getUserId(username);
+            String token = jwtUtilHelper.generateToken(username, userId);
 
-            // Tạo khóa Redis để lưu trữ token
+            // Lưu token vào Redis (FE dùng /login/check-token), sống đúng bằng hạn của JWT
             String tokenKey = "TOKEN:" + token;
-
-            // Lưu OTP vào Redis với thời gian tồn tại (TTL) là 1 days
-            stringRedisTemplate.opsForValue().set(tokenKey, token, 1, TimeUnit.DAYS);
+            stringRedisTemplate.opsForValue().set(tokenKey, token, jwtUtilHelper.getExpirationMinutes(), TimeUnit.MINUTES);
             String role = loginServiceImp.getUserRole(username);
             responseData.setData(token);
             responseData.setRole(role);

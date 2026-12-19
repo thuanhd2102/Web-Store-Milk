@@ -1,6 +1,7 @@
 package com.n3.mebe.user.repository;
 
 
+import java.util.Optional;
 import com.n3.mebe.user.entity.Address;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.user.entity.User;
@@ -26,6 +27,7 @@ public interface IAddressRepository extends JpaRepository<Address, Integer> {
     @Query(value = "DELETE FROM [address] WHERE address_id = :address_id", nativeQuery = true)
     void deleteAddressById(@Param("address_id") int addressId);
 
+
+    @Query("SELECT a.user.userId FROM Address a WHERE a.addressId = :id")
+    Optional<Integer> findOwnerIdById(@Param("id") int id);
 }
-
-

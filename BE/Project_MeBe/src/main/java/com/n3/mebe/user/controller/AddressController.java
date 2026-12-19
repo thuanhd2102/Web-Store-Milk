@@ -1,5 +1,7 @@
 package com.n3.mebe.user.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.user.dto.request.CreateAddressRequest;
@@ -27,6 +29,7 @@ public class AddressController {
      *
      */
 
+    @PreAuthorize("@access.isSelfOr(#userId, 'address:manage:all')")
     @PostMapping("/create/{userId}")
     ResponseEntity<ResponseData> createAddress(
             @RequestBody CreateAddressRequest request,
@@ -45,6 +48,7 @@ public class AddressController {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
     @PutMapping("/update/{id}")
     ResponseEntity<ResponseData> updateAddress(@RequestBody UpdateAddressRequest request,
             @PathVariable("id") int addressId) {
@@ -62,6 +66,7 @@ public class AddressController {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
     @PutMapping("/update/default/{id}")
     ResponseEntity<ResponseData> updateDef(@PathVariable("id") int addressId, @RequestParam boolean defaultValue) {
         boolean check = addressSerivce.updateDefault(addressId, defaultValue);
@@ -78,6 +83,7 @@ public class AddressController {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
     @DeleteMapping("/delete/{id}")
     ResponseEntity<ResponseData> deleteAddress(@PathVariable("id") int addressId) {
         addressSerivce.deleteAddress(addressId);
@@ -94,6 +100,7 @@ public class AddressController {
      */
 
     // Response address by user ID
+    @PreAuthorize("@access.isSelfOr(#id, 'user:read:all')")
     @GetMapping("/list/{userId}")
     List<AddressResponse> getAddressByUserId(@PathVariable("userId") int id) {
         return addressSerivce.getAddressesUser(id);

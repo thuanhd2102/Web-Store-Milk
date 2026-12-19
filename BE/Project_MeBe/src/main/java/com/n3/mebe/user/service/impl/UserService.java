@@ -32,6 +32,9 @@ import com.n3.mebe.notification.service.impl.SendMailService;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.n3.mebe.user.event.UserAccessChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -60,6 +63,8 @@ public class UserService implements IUserService {
     private final UserProductMapper userProductMapper;
 
     private final GuestMapper guestMapper;
+
+    private final ApplicationEventPublisher eventPublisher;
 
 
     // <editor-fold default state="collapsed" desc="Get User By Id">
@@ -199,6 +204,7 @@ public class UserService implements IUserService {
             user.setDeleteAt(null);
 
             iUserRepository.save(user);
+            publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREATED, user.getRole());
             check = true;
         }
 
@@ -243,6 +249,7 @@ public class UserService implements IUserService {
                 user.setDeleteAt(null);
 
                 iUserRepository.save(user);
+                publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREATED, user.getRole());
                 check = true;
             }
         }
@@ -305,6 +312,7 @@ public class UserService implements IUserService {
             user.setDeleteAt(null);
 
             iUserRepository.save(user);
+            publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREATED, user.getRole());
             check = true;
         }
 
@@ -388,6 +396,7 @@ public class UserService implements IUserService {
                     user.setUpdateAt(now);
                     user.setDeleteAt(null);
                     iUserRepository.save(user);
+                    publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREATED, user.getRole());
                     check = true;
             }else {
                 throw new AppException(ErrorCode.PHONE_NUMBER_EXIST);
@@ -398,6 +407,7 @@ public class UserService implements IUserService {
 
     // <editor-fold default state="collapsed" desc="Update User By Id For Admin">
     @Override
+    @Transactional
     public boolean updateUserByIdForAdmin(int id, UserUpdateForAdminRequest request){
         boolean check = false;
 
@@ -415,12 +425,18 @@ public class UserService implements IUserService {
                 user.setPassword(passwordEncoder.encode(request.getPassword()));
             }
 
-            user.setRole(request.getRole());
+            boolean roleChanged = request.getRole() != null && request.getRole() != user.getRole();
+            if (request.getRole() != null) {
+                user.setRole(request.getRole());
+            }
             user.setPoint(request.getPoint());
 
             Date now = new Date();
             user.setUpdateAt(now);
             iUserRepository.save(user);
+            if (roleChanged) {
+                publishAccessChanged(id, UserAccessChangedEvent.Change.ROLE_CHANGED, user.getRole());
+            }
             check = true;
         }
 
@@ -429,17 +445,21 @@ public class UserService implements IUserService {
 
     // <editor-fold default state="collapsed" desc="Update User Role By Id For Admin">
     @Override
+    @Transactional
     public boolean updateRoleForAdmin(int id, UserRole role){
         boolean check = false;
 
         User user = getUserById(id);
 
-        if (user != null && user.getRole() == UserRole.ADMIN) {
+        // Trước đây chỉ đổi khi user ĐANG là admin (điều kiện ngược). Quyền giờ kiểm tra ở controller
+        // (@PreAuthorize user:role:assign), iam đồng bộ bảng iam_user_role qua event (lỗi thì rollback cả 2).
+        if (user != null) {
             user.setRole(role);
 
             Date now = new Date();
             user.setUpdateAt(now);
             iUserRepository.save(user);
+            publishAccessChanged(id, UserAccessChangedEvent.Change.ROLE_CHANGED, role);
             check = true;
         }
 
@@ -448,6 +468,7 @@ public class UserService implements IUserService {
 
     // <editor-fold default state="collapsed" desc="Set Status User For Admin">
     @Override
+    @Transactional
     public boolean setStatusUserForAdmin(int id, UserStatus status) {
         boolean check = false;
         User user = getUserById(id);
@@ -456,6 +477,7 @@ public class UserService implements IUserService {
             Date now = new Date();
             user.setUpdateAt(now);
             iUserRepository.save(user);
+            publishAccessChanged(id, UserAccessChangedEvent.Change.STATUS_CHANGED, user.getRole());
             check = true;
         }
         return  check;
@@ -463,9 +485,16 @@ public class UserService implements IUserService {
 
     // <editor-fold default state="collapsed" desc="Delete User By Id">
     @Override
+    @Transactional
     public void deleteUserById(int id){
         iUserRepository.deleteById(id);
+        publishAccessChanged(id, UserAccessChangedEvent.Change.DELETED, null);
     }// </editor-fold>
+
+    /** Báo cho module khác (iam) biết quyền của user có thể đã đổi. Listener chạy cùng transaction. */
+    private void publishAccessChanged(int userId, UserAccessChangedEvent.Change change, UserRole legacyRole) {
+        eventPublisher.publishEvent(new UserAccessChangedEvent(userId, change, legacyRole));
+    }
 
     // <editor-fold default state="collapsed" desc="Change Password">
     @Override

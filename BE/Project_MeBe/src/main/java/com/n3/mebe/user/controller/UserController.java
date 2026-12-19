@@ -1,5 +1,7 @@
 package com.n3.mebe.user.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.n3.mebe.user.entity.UserRole;
 import com.n3.mebe.user.entity.UserStatus;
 import lombok.RequiredArgsConstructor;
@@ -62,6 +64,7 @@ public class UserController {
     }
 
 
+    @PreAuthorize("hasAuthority('user:create') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
     @PostMapping("/admin/signup")
     public ResponseEntity<ResponseData> createUserForAdmin(@RequestBody @Valid UserCreateForAdminRequest request) {
         boolean check = userService.createUserForAdmin(request);
@@ -124,6 +127,7 @@ public class UserController {
 
 
     //Update user by id
+    @PreAuthorize("@access.isSelfOr(#user_id, 'user:update:all')")
     @PutMapping("/update/{user_id}")
     public String updateUserById(@PathVariable("user_id") int user_id, @RequestBody UserUpdateRequest request) {
         String msg;
@@ -137,6 +141,7 @@ public class UserController {
     }
 
     //Update user by id
+    @PreAuthorize("@access.isSelfOr(#user_id, 'user:update:all')")
     @PutMapping(value = "/update_avatar/{user_id}" , consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public String setAvatar(@PathVariable("user_id") int user_id, @RequestPart("file") MultipartFile file) {
         String msg;
@@ -151,6 +156,7 @@ public class UserController {
 
 
     //Update user by id for admin
+    @PreAuthorize("hasAuthority('user:update:all') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
     @PutMapping("/update_admin/uId={user_id}")
     public String updateUserForAdmin(@PathVariable("user_id") int user_id, @RequestBody UserUpdateForAdminRequest request) {
         String msg;
@@ -163,6 +169,7 @@ public class UserController {
         return msg;
     }
 
+    @PreAuthorize("hasAuthority('user:role:assign') and (#role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
     @PutMapping("/update_role/uId={user_id}")
     public String updateRoleForAdmin(@PathVariable("user_id") int user_id, @RequestParam UserRole role) {
         String msg;
@@ -175,6 +182,7 @@ public class UserController {
         return msg;
     }
 
+    @PreAuthorize("@access.isSelf(#user_id)")
     @PutMapping("/change_password/uId={user_id}")
     public String changePasswordUser(@PathVariable("user_id") int user_id,
                                      @RequestParam String passwordOld,
@@ -182,6 +190,7 @@ public class UserController {
         return userService.changePassword(user_id, passwordOld, passwordNew);
     }
 
+    @PreAuthorize("hasAuthority('user:ban')")
     @PutMapping("/set_status/uId={user_id}")
     public String setStatusForAdmin(@PathVariable("user_id") int user_id, @RequestParam UserStatus status) {
         String msg= "";
@@ -197,6 +206,7 @@ public class UserController {
     }
 
     //Delete user by id
+    @PreAuthorize("hasAuthority('user:delete')")
     @DeleteMapping("/delete/{user_id}")
     public String deleteUser(@PathVariable("user_id") int user_id) {
         userService.deleteUserById(user_id);
@@ -209,18 +219,21 @@ public class UserController {
      */
 
     //Response list user
+    @PreAuthorize("hasAuthority('user:read:all')")
     @GetMapping("/list")
     public List<UserResponse> getUserList() {
         return userService.getAllUser();
     }
 
     //Response a user by id
+    @PreAuthorize("@access.isSelfOr(#user_id, 'user:read:all')")
     @GetMapping("/{user_id}")
     public UserResponse getUser(@PathVariable("user_id") int user_id) {
 
         return userService.getUserByIdResponse(user_id);
     }
 
+    @PreAuthorize("@access.isSelfUsernameOr(#user_name, 'user:read:all')")
     @GetMapping("/username={user_name}")
     public UserResponse getUserByUserName(@PathVariable("user_name") String user_name) {
 
@@ -241,12 +254,14 @@ public class UserController {
         return userService.getGuestByEmailResponse(email);
     }
 
+    @PreAuthorize("@access.isSelfOr(#userId, 'user:read:all')")
     @GetMapping("/tracking/{userId}")
     public UserForTrackingResponse getUserForTrackingResponse(@PathVariable("userId") int userId) {
         return userService.getUserTrackingByIdResponse(userId);
     }
 
 
+    @PreAuthorize("hasAuthority('user:read:all')")
     @GetMapping("/search_name")
     public List<UserResponse> searchByNameForAdmin(@RequestParam String name) {
         return userService.searchUserByNameForAdmin(name);

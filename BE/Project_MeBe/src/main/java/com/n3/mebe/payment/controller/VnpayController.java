@@ -1,5 +1,7 @@
 package com.n3.mebe.payment.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 
@@ -32,6 +34,7 @@ public class VnpayController {
     private final IOrderPricingService pricingService;
 
 
+    @PreAuthorize("#request.guest != null or @access.isSelf(#request.userId)")
     @PostMapping("/create")
     ResponseEntity<?> createPayment(@Valid @RequestBody PlaceOrderRequest request) throws UnsupportedEncodingException, JsonProcessingException {
         // Số tiền gửi sang VNPay do server tính từ giá trong DB + voucher (không dùng totalAmount của client).
