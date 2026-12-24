@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import "./AdminProductAdd.css";
 import { meBeSrc } from "../../../../service/meBeSrc";
+import { errorMessage } from "../../../../service/errorMessage";
+import { notification } from "antd";
 import Successful from "../../../../components/popupSuccessful/Successful";
 import { Link } from "react-router-dom";
 
@@ -109,7 +111,7 @@ export default function AdminProductAdd() {
         console.log('Product created successfully', res.data);
       })
       .catch((err) => {
-        console.error('Error creating product', err);
+        notification.error({ message: "Không tạo được sản phẩm", description: errorMessage(err) });
       });
   };
   //-----End-----//

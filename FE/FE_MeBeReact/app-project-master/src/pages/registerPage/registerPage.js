@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import "bootstrap/dist/css/bootstrap.min.css";
 import { meBeSrc } from '../../service/meBeSrc';
+import { fieldErrors } from '../../service/errorMessage';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import bannerLogin from "../../images/Logo_Login.jpg";
@@ -147,6 +148,12 @@ export default function RegisterPage() {
             });
     };
 
+    /** Đổi tên trường của BE sang tên ô trong form */
+    const showServerErrors = (error) => {
+        const { username, phoneNumber, ...rest } = fieldErrors(error);
+        setErrors({ ...rest, userName: username, phone: phoneNumber });
+    };
+
     const validateAndSubmitForm = () => {
         const newErrors = {};
         const isOnlyLetters = (name) => name.trim().length > 0 && /^[a-zA-ZàÀảẢãÃáÁạẠăĂằẰẳẲẵẴắẮặẶâÂầẦẩẨẫẪấẤậẬbBcCdDđĐeEèÈẻẺẽẼéÉẹẸêÊềỀểỂễỄếẾệỆfFgGhHiIìÌỉỈĩĨíÍịỊjJkKlKmMnNoOòÒỏỎõÕóÓọỌôÔồỒổỔỗỖốỐộỘơƠờỜởỞỡỠớỚợỢpPqQrRsStTuUùÙủỦũŨúÚụỤưƯừỪửỬữỮứỨựỰvVwWxXyYỳỲỷỶỹỸýÝỵỴzZ\s]+$/.test(name);
@@ -220,7 +227,7 @@ export default function RegisterPage() {
                         }, 1000);
                     })
                     .catch(error => {
-                        console.error('Đăng ký thất bại:', error);
+                        showServerErrors(error);
                         if (error.response && error.response.data) {
                             console.error('Error response data:', error.response.data);
                             toast.error(error.response.data.msg || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API
@@ -241,7 +248,7 @@ export default function RegisterPage() {
                         }, 1000);
                     })
                     .catch(error => {
-                        console.error('Đăng ký thất bại:', error);
+                        showServerErrors(error);
                         if (error.response && error.response.data) {
                             console.error('Error response data:', error.response.data);
                             toast.error(error.response.data.msg || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API

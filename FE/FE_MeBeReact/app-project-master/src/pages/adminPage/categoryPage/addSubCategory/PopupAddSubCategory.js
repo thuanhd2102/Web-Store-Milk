@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import './PopupAddSubCategory.css';
-import { Modal } from 'antd';
+import { Modal, notification } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
+import { errorMessage } from "../../../../service/errorMessage";
 
 const PopupAddSubCategory = ({ show, handleClose, parentName }) => {
 
@@ -82,7 +83,7 @@ const PopupAddSubCategory = ({ show, handleClose, parentName }) => {
                 console.log(res.data);
                 handleClose();
             }).catch((err) => {
-                console.log(err);
+                notification.error({ message: "Không tạo được tiểu danh mục", description: errorMessage(err) });
             });
     };
     //-----End-----//

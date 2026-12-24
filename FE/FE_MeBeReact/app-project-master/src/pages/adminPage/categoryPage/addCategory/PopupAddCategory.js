@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import './PopupAddCategory.css';
 import { Modal } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
+import { errorMessage } from '../../../../service/errorMessage';
 import Successful from '../../../../components/popupSuccessful/Successful';
 import PopupError from '../../../../components/popupError/PopupError';
 
 const PopupAddCategory = ({ show, handleClose }) => {
     const [showModalSuccess, setShowModalSuccess] = useState(false);
     const [showModalError, setShowModalError] = useState(false);
+    const [errorText, setErrorText] = useState('');
 
 
     /**
@@ -48,7 +50,7 @@ const PopupAddCategory = ({ show, handleClose }) => {
                 }, 3000)
             })
             .catch((err) => {
-                console.log(err);
+                setErrorText(errorMessage(err));
                 setShowModalError(true);
                 setTimeout(() => setShowModalError(false), 3000);
             });
@@ -61,7 +63,7 @@ const PopupAddCategory = ({ show, handleClose }) => {
     return (
         <Modal visible={show} onCancel={handleClose} footer={null} width={"auto"} centered>
             <Successful show={showModalSuccess} onHide={() => setShowModalSuccess(false)} message={`Tạo danh mục ${formData.name} thành công`} />
-            <PopupError show={showModalError} onHide={() => setShowModalError(false)} message={`Danh mục ${formData.name} đã tồn tại`} />
+            <PopupError show={showModalError} onHide={() => setShowModalError(false)} message={errorText} />
             <div className="admin-category-add">
                 <h1>Thêm danh mục mới</h1>
                 <form onSubmit={handleSubmit}>

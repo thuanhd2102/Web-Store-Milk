@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import "./AdminOrder.css";
 import { meBeSrc } from "../../../service/meBeSrc";
+import { errorMessage } from "../../../service/errorMessage";
+import { notification } from "antd";
 import Pagination from "../../../components/pagination/Pagination";
 import TrackingPopup from "../../trackingPopup/TrackingPopup";
 
@@ -109,7 +111,7 @@ export default function AdminOrder() {
         console.log("Order status updated from AdminOrder", res.data);
       })
       .catch(err => {
-        console.log("Error updating order status from AdminOrder", err);
+        notification.error({ message: "Không đổi được trạng thái đơn", description: errorMessage(err) });
       });
   };
   //-----End-----//

@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './ProfileUser.css';
 import { meBeSrc } from "../../service/meBeSrc";
+import { errorMessage, fieldErrors } from "../../service/errorMessage";
+import { notification } from "antd";
 import {jwtDecode} from "jwt-decode";
 import Successful from "../../components/popupSuccessful/Successful";
 
@@ -95,7 +97,8 @@ export default function ProfileUser() {
                     setTimeout(() => setShowModal(false), 3000);
                 })
                 .catch((err) => {
-                    console.log("Error updating user", err);
+                    setErrors(fieldErrors(err));
+                    notification.error({ message: "Không cập nhật được hồ sơ", description: errorMessage(err) });
                 });
         }
     };

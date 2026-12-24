@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import './PopupAddUser.css';
 import { Modal } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
+import { fieldErrors } from '../../../../service/errorMessage';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -108,6 +109,7 @@ const PopupAddUser = ({ show, handleClose }) => {
                 }, 1000); // Wait 1 second before closing and reloading
             })
             .catch((error) => {
+                setErrors(fieldErrors(error));
                 toast.error('Có lỗi xảy ra: ' + (error.response?.data?.msg || error.message));
             });
     };
