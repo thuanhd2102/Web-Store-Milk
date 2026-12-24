@@ -82,7 +82,7 @@ export default function RegisterPage() {
             })
             .catch(error => {
                 console.error('Error sending OTP:', error);
-                const errorMessage = error.response?.data?.message || 'Đã xảy ra lỗi khi gửi mã OTP, vui lòng thử lại sau.';
+                const errorMessage = error.response?.data?.msg || 'Đã xảy ra lỗi khi gửi mã OTP, vui lòng thử lại sau.';
                 toast.error(errorMessage);
             })
             .finally(() => {
@@ -107,7 +107,7 @@ export default function RegisterPage() {
             })
             .catch(error => {
                 console.error('Error verifying OTP:', error);
-                const errorMessage = error.response?.data?.message || 'Đã xảy ra lỗi khi xác minh mã OTP, vui lòng thử lại sau.';
+                const errorMessage = error.response?.data?.msg || 'Đã xảy ra lỗi khi xác minh mã OTP, vui lòng thử lại sau.';
                 toast.error(errorMessage);
                 setOtpVerified(false);
             })
@@ -120,7 +120,7 @@ export default function RegisterPage() {
     const fetchUserData = () => {
         meBeSrc.getUserByEmail(formData.email)
             .then(response => {
-                const user = response.data?.data ?? response.data; // BE bọc trong { status, message, data }
+                const user = response.data;
                 if (user && user.username) {
                     toast.error('Email đã có tài khoản, vui lòng đăng nhập.');
                 } else {
@@ -223,7 +223,7 @@ export default function RegisterPage() {
                         console.error('Đăng ký thất bại:', error);
                         if (error.response && error.response.data) {
                             console.error('Error response data:', error.response.data);
-                            toast.error(error.response.data.message || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API
+                            toast.error(error.response.data.msg || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API
                         } else {
                             toast.error('Đã xảy ra lỗi, vui lòng thử lại sau.');
                         }
@@ -244,7 +244,7 @@ export default function RegisterPage() {
                         console.error('Đăng ký thất bại:', error);
                         if (error.response && error.response.data) {
                             console.error('Error response data:', error.response.data);
-                            toast.error(error.response.data.message || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API
+                            toast.error(error.response.data.msg || 'Đăng ký thất bại, vui lòng thử lại sau.'); // Hiển thị thông báo lỗi từ phản hồi API
                         } else {
                             toast.error('Đã xảy ra lỗi, vui lòng thử lại sau.');
                         }
