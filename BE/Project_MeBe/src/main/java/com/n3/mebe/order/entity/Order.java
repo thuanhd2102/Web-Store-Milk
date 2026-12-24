@@ -80,6 +80,11 @@ public class Order {
     @Column(name = "updated_at")
     Date updatedAt;
 
+    // Optimistic locking: 2 người cùng đổi trạng thái 1 đơn -> 1 bên nhận 409
+    @Version
+    @Column(name = "[version]")
+    Long version;
+
     @OneToMany(mappedBy = "order" , cascade = CascadeType.ALL)
     List<OrderDetail> orderDetails;
 }

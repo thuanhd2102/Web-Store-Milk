@@ -55,10 +55,50 @@ Nhật ký refactor dự án Me&Be (BE: `BE/Project_MeBe`). Đọc file này đ�
 - [x] 1.2 Mọi `@ManyToOne` → LAZY, bỏ EAGER ở User (3 list) và Order.orderDetails. `hibernate.default_batch_fetch_size=50`. `spring.jpa.open-in-view=true` khai báo rõ (mục tiêu sau: tắt). `@Transactional` cho job `ProductService.updateProductStatus`, `WishListService.updateWishListStatus`. User→orders/reviews bỏ cascade ALL (xóa user không xóa lịch sử đơn).
 - [x] 1.3 DTO không chứa entity nữa: record `catalog/dto/response/ProductSummaryResponse` (thay `Product` trong ReviewResponse, OrderDetailsResponse, UserReviewResponse), `ProductSubCategoryResponse` (thay `SubCategory` trong ProductResponse, giữ field FE dùng: subCateId, name, slug, image, category.name), `VoucherResponse` thay `Voucher` trong OrderResponse/UserOrderResponse. ModelMapper skip `ProductResponse.subCategory`, map tay trong ProductMapper. `PUT /order/update/orId=`, `PUT /order/refund` trả `OrderResponse` (trước trả entity → đệ quy JSON). Sửa bug: updateOrder với guest tạo `new User()` chưa lưu; refund với code không tồn tại → NPE.
 - [x] 1.4 N+1: `IOrderRepository.findAll` @EntityGraph(user, voucher); `findWithDetailsByUserId` JOIN FETCH (tracking trong UserService); `IReviewRepository` @EntityGraph(user, product) + ReviewService dùng UserMapper (không gọi getUserByIdResponse trong vòng lặp); `IProductRepository.findAll` @EntityGraph(subCategory.category); `IWishListRepository` findAll/findByUserUserId @EntityGraph; `UserMapper` dùng `user.getListAddress()/getOrders()` (batch fetch) thay vì query repo cho từng user. Test `persistence/RepositoryQueryTest` (@DataJpaTest + H2 MODE=MSSQLServer, Hibernate Statistics đếm số câu SQL) — 6 test pass, không cần Docker.
-- [ ] 1.5 Trừ tồn kho bằng UPDATE có điều kiện + @Transactional rollback cả danh sách
-- [ ] 1.6 `@Version` (Product, Order) + migration V3 + handler 409
+- [x] 1.5 Trừ tồn kho bằng UPDATE có điều kiện + @Transactional rollback cả danh sách (Sprint 1, xem bên dưới)
+- [x] 1.6 `@Version` (Product, Order) + migration V3 + handler 409 (Sprint 1)
 - [ ] 1.7 API phân trang + lọc bằng Specification cho product
 - [ ] 1.8 Tests
+
+## Sprint 1 (plan `docs/BE_EXTENSIBILITY_PLAN.md`: A1, A2, A3, B5) — branch `refactor/sprint-1` từ `dev`
+
+- [x] A1 Đặt hàng 1 transaction: `OrderService.placeOrder(PlaceOrderRequest, PaymentMethod, txnRef)` làm hết (chuẩn hoá item → tính giá → trừ kho → voucher → lưu đơn/chi tiết/payment) trong 1 `@Transactional`. Mail gửi SAU commit: `order/event/OrderPlacedEvent` + `notification/listener/OrderPlacedMailListener` (`@TransactionalEventListener(AFTER_COMMIT)`), lỗi mail chỉ log. Controller COD trả `TransactionStatusDTO` (data = orderCode). VNPay callback dùng Redis `getAndDelete` để không tạo đơn 2 lần.
+- [x] A2 Trừ kho nguyên tử: `IProductRepository.reserveStock/releaseStock/markStatusWhenEmpty` (UPDATE có điều kiện `quantity >= :qty`, khoá theo thứ tự productId). `@Version` cho Product, Order + `V3__add_version.sql`. Optimistic lock → 409 `CONCURRENT_MODIFICATION`.
+- [x] A3 Server tự tính tiền: request mới `PlaceOrderRequest`/`OrderItemRequest` (không còn totalAmount/price/status; FE gửi field cũ thì Jackson bỏ qua). `OrderPricingService` (giá = salePrice nếu > 0, không thì price; chặn SP ngừng bán). `VoucherService.quoteDiscount/applyForOrder` kiểm tra active → hạn (Clock inject) → lượt → mức tối thiểu → đã dùng; `consumeOne` trừ lượt nguyên tử. Error code mới 1034–1042.
+- [x] B5 CI: `.github/workflows/be-ci.yml` (Java 17, `./mvnw verify -DexcludedTestGroups=none`, docker build).
+- [x] Sửa kèm: `OrderController.frontendUrl` thành field `@Value` (Lombok không copy `@Value` vào constructor trên máy có dấu cách trong đường dẫn → app không khởi động được). `/user/signup` + luồng OTP khách mở `permitAll`.
+- Tests: 53 unit test pass, gồm `StockConcurrencyTest` (50 người mua SP còn 10 → đúng 10 thành công), `VoucherServiceTest` (13), `OrderPricingServiceTest` (8). Đã chạy app thật trên SQL Server Docker: Flyway V1–V3 OK, đặt đơn COD đúng giá server, hết hàng thì rollback cả đơn.
+- Chạy local trên máy Windows này: SQL Server Docker `mebe-sqlserver` (1433), Redis riêng `mebe-redis` (6380, `.env` REDIS_PORT=6380). Cần VM option `-Djdk.net.unixdomain.tmpdir=C:/Users/Public/jtmp` (TEMP có dấu cách làm Tomcat lỗi "Unable to establish loopback connection"). Testcontainers cần `-Dapi.version=1.44` với Docker Engine 29.
+- Còn lại cho sprint sau: ~~A5 VNPay~~ (xong, xem mục "A5" bên dưới); A4 lấy userId từ JWT; hoàn tiền tay khi VNPay đã trả mà hết hàng; voucher seed FREESHIP "Fixed Amount" = 30 (có lẽ ý là 30.000đ); lỗi mail làm `/user/signup` trả 500 dù đã lưu user; FE gọi `PUT /user/signup_guest/{id}` nhưng BE là `POST /user/signup_guest`.
+- Bản nâng cấp Boot 3.5.16 / Java 25 do tool VS Code appmod tạo đang nằm trong `git stash` ("appmod java-upgrade..."), chưa ráp.
+
+## IAM — phân quyền động (plan mục 4: IAM1–IAM6) — branch `feature/iam` từ `refactor/sprint-1`
+
+Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
+
+- [x] IAM1 `shared/security`: `PermissionProvider`, `PermissionDefinition`, `AuthorityResolver`, `OwnershipResolver`, `AccessGuard` (bean `@access`), `CurrentUser`. Mỗi module 1 file quyền: `catalog/CatalogPermissions`, `order/OrderPermissions`, `user/UserPermissions`, `voucher/VoucherPermissions`, `iam/IamPermissions` (26 quyền). `PermissionSyncService` đồng bộ vào DB lúc khởi động (quyền bị xoá khỏi code → `is_active=0`).
+- [x] IAM2 `V4__iam.sql`: `iam_permission`, `iam_role`, `iam_role_permission`, `iam_user_role`, `iam_audit` (FK + index). Seed 4 role hệ thống, chép `[user].[role]` sang `iam_user_role`. Bảng có tiền tố `iam_` (khác plan một chút: tránh trùng từ khoá, rõ module sở hữu).
+- [x] IAM3 JWT có `uid` + `exp` (token cũ bị từ chối → đăng nhập lại 1 lần). `CustomJwtFilter` tra quyền qua `AuthorityResolver` (`IamAuthorityService`, cache Redis JSON `mebe:iam-access::{uid}`, xoá cache khi đổi role/quyền/trạng thái). User bị khoá → token mất hiệu lực ngay.
+- [x] IAM4 `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu + endpoint admin; `:own` qua `@access.can(...)` với `OwnershipResolver` cho order, order-code, review, address. Chặn đặt đơn/viết review/wishlist hộ người khác (userId trong request phải là chính mình). Security URL: chỉ `GET` catalog/voucher công khai (trước đây POST/DELETE sản phẩm, danh mục, voucher không cần đăng nhập!). 401/403 trả JSON.
+- [x] IAM5 API `/api/v1/iam/**` (permissions, roles CRUD, users/{id}/roles, audit) + `GET /api/v1/me/permissions`. Chống leo thang đặc quyền (`PrivilegeGuard`), giữ ≥1 super admin, role hệ thống không xoá/đổi mã, optimistic lock role.
+- [x] IAM6 Tests (104 unit test pass): `SecurityWebTest` (JWT thật → 401/403/200, đổi quyền có hiệu lực không cần token mới, method package-private vẫn bị chặn), `EndpointSecurityCoverageTest` (quyền gõ sai / endpoint ghi thiếu `@PreAuthorize` → đỏ), `RoleServiceTest`, `UserRoleServiceTest`, `IamAuthorityServiceTest`, `AccessGuardTest`, `PermissionCatalogTest`, `IamPersistenceTest` (JPQL + sync trên H2). Đã chạy app thật trên SQL Server: tạo role, gán, gỡ, leo thang bị chặn, đăng ký mới tự có MEMBER, audit đủ.
+- Module user không phụ thuộc iam: phát `user/event/UserAccessChangedEvent` (CREATED, ROLE_CHANGED, STATUS_CHANGED, DELETED), `iam/listener/UserAccessEventListener` xử lý trong cùng transaction. `UserService.updateRoleForAdmin` bỏ điều kiện ngược (chỉ đổi khi user đang là admin).
+- `ErrorCode` có thêm HTTP status riêng (mặc định 400): 401/403/404/409 cho lỗi phân quyền; `CONCURRENT_MODIFICATION` → 409. `GlobalExceptionHandler` map `AccessDeniedException` (trước đây rơi vào handler RuntimeException → 500). `server.error.include-stacktrace=never`.
+- Sửa kèm: đăng nhập sai username trước đây NPE → 500, giờ trả "sai tên đăng nhập hoặc mật khẩu".
+- Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
+- Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
+
+## A5 — VNPay an toàn — branch `fix/vnpay-security`
+
+- [x] Chữ ký: `VNPayService.verify` tính lại HMAC-SHA512 trên các tham số `vnp_*`, so sánh thời gian cố định, kiểm tra cả `vnp_TmnCode`. Sai thì không đọc tham số nào. "Đã trả tiền" = `vnp_ResponseCode` VÀ `vnp_TransactionStatus` đều `00`.
+- [x] Chống tráo đơn: đơn chờ lưu Redis theo `vnp_TxnRef` (`vnpay:pending:{txnRef}`, 2 giờ). Bỏ `orderRequestId` trên URL vì tham số này không được ký (trả tiền đơn rẻ rồi đổi sang đơn đắt được).
+- [x] Số tiền: `vnp_Amount` phải bằng số tiền lúc tạo link; `placeOrder` tính lại tổng và so với số tiền đã trả (`PAYMENT_AMOUNT_MISMATCH`).
+- [x] Chống trùng: `V5__payment_gateway_txn_ref.sql` thêm `payment.gateway_txn_ref` + unique index có điều kiện. `transaction_reference` giờ lưu `vnp_TransactionNo` (mã của VNPay, dùng khi hoàn tiền).
+- [x] IPN mới: `GET /api/payment/vnpay_ipn`, trả `{RspCode, Message}` (00, 01, 02, 04, 97, 99). URL quay về và IPN dùng chung `VNPayCheckoutService.confirm`.
+- [x] `/order/create_vnpay` mở công khai (GET): VNPay chuyển trình duyệt về không có JWT nên trước đây luôn bị 401.
+- Khách đã trả tiền mà không tạo được đơn (hết hàng, đổi giá): log ERROR `CẦN HOÀN TIỀN VNPay` kèm mã giao dịch và số tiền, không tự tạo lại đơn. Chưa có màn hình/bảng theo dõi hoàn tiền.
+- Khi deploy: khai báo URL IPN trong trang quản trị merchant VNPay (phải là HTTPS công khai; localhost thì VNPay không gọi được, lúc đó chỉ có URL quay về).
+- Phát hiện, chưa sửa: khách vãng lai không đặt được hàng vì `/order/create_cod` và `/api/payment/create` bắt đăng nhập ở tầng URL, dù `@PreAuthorize` cho phép `guest`.
 
 ## Cấu trúc module (sau bước 0.M)
 
@@ -81,10 +121,10 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 ## Vấn đề phát hiện (để xử lý ở phase sau)
 
 - **Phase 2 / Security:**
-  - `CustomJwtFilter` set Authentication rỗng, không role → mọi user có token gọi được API admin. JWT không có `exp`.
-  - `/user/signup` bị chặn (security chỉ permit `/user/register` - endpoint không tồn tại).
-  - `VNPayService.handleVNPayResponse` KHÔNG kiểm tra chữ ký `vnp_SecureHash` → giả mạo được kết quả thanh toán.
-  - Giá/tổng tiền đơn hàng lấy từ client (`OrderRequest.totalAmount`, `item.price`).
+  - ~~`CustomJwtFilter` set Authentication rỗng; JWT không có `exp`~~ → đã sửa ở IAM (xem trên).
+  - ~~`/user/signup` bị chặn~~ → đã sửa (permit POST signup, signup_guest, send_otp_mail, check_otp).
+  - ~~`VNPayService` không kiểm tra chữ ký `vnp_SecureHash`~~ → đã sửa ở A5.
+  - ~~Giá/tổng tiền đơn hàng lấy từ client~~ → Sprint 1: server tự tính.
   - OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.
   - `@CrossOrigin("*")` ở mọi controller.
 - **Phase 1 / JPA:** `@Data` trên entity có quan hệ 2 chiều; `User` EAGER 3 collection; `Order` EAGER orderDetails; N+1 trong ReviewService/UserService; `deleteProduct` set status nhưng không save.

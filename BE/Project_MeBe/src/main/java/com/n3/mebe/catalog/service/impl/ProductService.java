@@ -1,11 +1,11 @@
 package com.n3.mebe.catalog.service.impl;
 
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 
 
-import com.n3.mebe.order.dto.request.OrderDetailsRequest;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
 import com.n3.mebe.catalog.entity.Product;
@@ -29,6 +29,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -60,55 +62,29 @@ public class ProductService implements IProductService {
         }
     }// </editor-fold>
 
-    // <editor-fold default state="collapsed" desc="Reduce Update Quantity Product By Id">
-    public boolean reduceProductQuantity(int quanti, int prId) throws AppException {
-        Product product = getProductById(prId);
-        int updateQuantity = product.getQuantity() - quanti;
-
-        if (updateQuantity < 0) {
-            return false;
-        }else if (updateQuantity == 0){
-            product.setStatus(ProductStatus.OUT_OF_STOCK);
-        }
-        product.setQuantity(updateQuantity);
-        productRepository.save(product);
-        return true;
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="reduce Product Quantity List">
-    public boolean reduceProductQuantityList(List<OrderDetailsRequest> items) {
-        boolean check = true;
-        for (OrderDetailsRequest item : items) {
-            Product product = getProductById(item.getProductId());
-            //trừ số lượng trong product
-            check = reduceProductQuantity(item.getQuantity(), product.getProductId());
-            if(!check){
-                return check;
+    /**
+     * Trừ kho cho cả đơn hàng. Phải chạy trong transaction của người gọi (MANDATORY):
+     * thiếu hàng ở item nào thì ném AppException, transaction rollback, các item trước đó cũng được hoàn lại.
+     * Duyệt theo productId tăng dần để 2 đơn cùng mua nhiều sản phẩm luôn khoá dòng cùng thứ tự (tránh deadlock).
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reserveStock(Map<Integer, Integer> quantityByProductId) {
+        for (Map.Entry<Integer, Integer> entry : new TreeMap<>(quantityByProductId).entrySet()) {
+            int updated = productRepository.reserveStock(entry.getKey(), entry.getValue());
+            if (updated == 0) {
+                throw new AppException(ErrorCode.PRODUCT_QUANTITY_END);
             }
         }
-        return check ;
-    }// </editor-fold>
+        productRepository.markStatusWhenEmpty(quantityByProductId.keySet(), ProductStatus.OUT_OF_STOCK);
+    }
 
-    // <editor-fold default state="collapsed" desc="Increase Quantity Product By Id">
-    public void increaseProductQuantity(int quanti, int prId) throws AppException {
-        Product product = getProductById(prId);
-        int updateQuantity = product.getQuantity() + quanti;
-        if (product.getStatus() == ProductStatus.OUT_OF_STOCK && updateQuantity > 0) {
-            product.setStatus(ProductStatus.IN_STOCK);
-        }
-
-        product.setQuantity(updateQuantity);
-        productRepository.save(product);
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="increase Product Quantity List">
-    public void increaseProductQuantityList(List<OrderDetailsRequest> items) {
-        for (OrderDetailsRequest item : items) {
-            Product product = getProductById(item.getProductId());
-            //trừ số lượng trong product
-            increaseProductQuantity(item.getQuantity(), product.getProductId());
-        }
-    }// </editor-fold>
+    /** Trả hàng về kho khi huỷ đơn. Chạy trong transaction của người gọi. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseStock(int productId, int quantity) {
+        productRepository.releaseStock(productId, quantity, ProductStatus.IN_STOCK);
+    }
 
 
     /**
@@ -241,6 +217,11 @@ public class ProductService implements IProductService {
     public Product getProductById(int id) {
         return productRepository.findById(id).orElseThrow( () -> new AppException(ErrorCode.PRODUCT_NO_EXIST));
     }// </editor-fold>
+
+    @Override
+    public List<Product> getProductsByIds(java.util.Collection<Integer> ids) {
+        return productRepository.findAllById(ids);
+    }
 
     // <editor-fold default state="collapsed" desc="Get Product By Id Response">
     @Override

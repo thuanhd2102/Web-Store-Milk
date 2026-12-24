@@ -1,5 +1,6 @@
 package com.n3.mebe.order.repository;
 
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import com.n3.mebe.order.entity.Order;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,4 +36,11 @@ public interface IOrderRepository extends JpaRepository<Order, Integer> {
     boolean existsByOrderCode(String code);
 
     Order findByOrderCode(String code);
+
+    /** userId của chủ đơn (dùng cho kiểm tra quyền :own). Đơn của khách vãng lai không có user → empty. */
+    @Query("SELECT o.user.userId FROM Order o WHERE o.orderId = :id")
+    Optional<Integer> findOwnerIdById(@Param("id") int id);
+
+    @Query("SELECT o.user.userId FROM Order o WHERE o.orderCode = :code")
+    Optional<Integer> findOwnerIdByOrderCode(@Param("code") String code);
 }

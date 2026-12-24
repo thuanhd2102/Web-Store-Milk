@@ -1,5 +1,7 @@
 package com.n3.mebe.wishlist.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.wishlist.dto.request.WishListRequest;
@@ -21,6 +23,7 @@ public class WishListController {
      * Request from client
      *
      */
+    @PreAuthorize("@access.isSelfOr(#wishListRequest.userId, 'user:update:all')")
     @PostMapping("/create")
     String createWishList(@RequestBody WishListRequest wishListRequest) {
         String msg;
@@ -39,11 +42,13 @@ public class WishListController {
      *
      */
 
+    @PreAuthorize("hasAuthority('user:read:all')")
     @GetMapping("/list")
     List<WishListResponse> getWishList() {
         return wishListService.getWishListResponsesAll();
     }
 
+    @PreAuthorize("@access.isSelfOr(#id, 'user:read:all')")
     @GetMapping("/userId={id}")
     List<WishListResponse> getWishList(@PathVariable("id") int id) {
         return wishListService.getWishListResponse(id);

@@ -34,12 +34,24 @@ public class LoginService implements ILoginService {
     @Override
     public boolean checkLogin(String userName, String password) {
         User user = userRepository.findByUsername(userName);
+        if (user == null || password == null) {
+            return false; // sai username: cùng thông báo như sai mật khẩu, không lộ username nào tồn tại
+        }
         if (user.getStatus() == UserStatus.BANNED) {
             throw new AppException(ErrorCode.BAN_ACCOUNT);
         }else {
             //Tham số đầu tiên là chưa được mã hoá, tham số sau đã được mã hoá
             return  passwordEncoder.matches(password, user.getPassword());
         }
+    }
+
+    @Override
+    public int getUserId(String username) {
+        User user = userRepository.findByUsername(username);
+        if (user == null) {
+            throw new AppException(ErrorCode.NO_USER_EXIST);
+        }
+        return user.getUserId();
     }
 
     @Override

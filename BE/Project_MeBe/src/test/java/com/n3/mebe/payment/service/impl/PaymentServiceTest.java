@@ -1,6 +1,7 @@
 package com.n3.mebe.payment.service.impl;
 
 import com.n3.mebe.order.entity.Order;
+import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.entity.Payment;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.entity.PaymentStatus;
@@ -42,11 +43,12 @@ class PaymentServiceTest {
     void savePayment_vnpay_isPaidAndKeepsTransactionReference() {
         Order order = order(PaymentMethod.VNPAY);
 
-        paymentService.savePayment(order, "TXN-123");
+        paymentService.savePayment(order, new GatewayPayment("REF-1", "TXN-123", new BigDecimal("150000")));
 
         Payment saved = capturePayment();
         assertThat(saved.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(saved.getTransactionReference()).isEqualTo("TXN-123");
+        assertThat(saved.getGatewayTxnRef()).isEqualTo("REF-1");
     }
 
     private Order order(PaymentMethod method) {

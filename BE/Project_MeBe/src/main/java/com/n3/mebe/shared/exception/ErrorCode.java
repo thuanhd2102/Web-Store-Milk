@@ -1,6 +1,7 @@
 package com.n3.mebe.shared.exception;
 
 import lombok.Getter;
+import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
 
@@ -38,6 +39,30 @@ public enum ErrorCode {
     SUB_CATEGORY_SLUG_EXIST(1031, "Slug SubCate đã tồn tại"),
     EMAIL_HAVE_ACCOUNT(1032, "Email đã có tài khoản đăng ký, vui lòng chuyển sang trang nhập hoặc nhập email mới"),
     PASSWORD_TIME_OUT(1033, "Mật khẩu tạm thời đã hết hạn!"),
+    INVALID_ORDER_ITEM(1034, "Danh sách sản phẩm đặt hàng không hợp lệ"),
+    INVALID_SHIP_ADDRESS(1035, "Vui lòng nhập địa chỉ giao hàng"),
+    PRODUCT_NOT_FOR_SALE(1036, "Sản phẩm không còn được bán"),
+    VOUCHER_INACTIVE(1037, "Mã khuyến mãi đang bị tắt"),
+    VOUCHER_EXPIRED(1038, "Mã khuyến mãi chưa bắt đầu hoặc đã hết hạn"),
+    VOUCHER_OUT_OF_USES(1039, "Mã khuyến mãi đã hết lượt sử dụng"),
+    VOUCHER_MINIMUM_NOT_REACHED(1040, "Đơn hàng chưa đạt giá trị tối thiểu để dùng mã khuyến mãi"),
+    VOUCHER_INVALID(1041, "Mã khuyến mãi không hợp lệ"),
+    CONCURRENT_MODIFICATION(1042, "Dữ liệu vừa được người khác cập nhật, vui lòng tải lại và thử lại", HttpStatus.CONFLICT),
+
+    // Phân quyền (iam)
+    UNAUTHENTICATED(1043, "Bạn cần đăng nhập để thực hiện thao tác này", HttpStatus.UNAUTHORIZED),
+    ACCESS_DENIED(1044, "Bạn không có quyền thực hiện thao tác này", HttpStatus.FORBIDDEN),
+    ROLE_NOT_FOUND(1045, "Vai trò không tồn tại", HttpStatus.NOT_FOUND),
+    ROLE_CODE_EXIST(1046, "Mã vai trò đã tồn tại", HttpStatus.CONFLICT),
+    ROLE_CODE_INVALID(1047, "Mã vai trò chỉ gồm chữ in hoa, số, dấu gạch dưới (2-50 ký tự, bắt đầu bằng chữ)"),
+    ROLE_NAME_REQUIRED(1048, "Vui lòng nhập tên vai trò"),
+    ROLE_SYSTEM_PROTECTED(1049, "Không thể xoá hoặc đổi mã vai trò hệ thống"),
+    ROLE_IN_USE(1050, "Vai trò đang được gán cho người dùng, hãy gỡ trước khi xoá", HttpStatus.CONFLICT),
+    PERMISSION_NOT_FOUND(1051, "Quyền không tồn tại hoặc đã ngừng sử dụng"),
+    PERMISSION_ESCALATION(1052, "Bạn không thể cấp, gỡ hoặc sửa quyền mà chính bạn không có", HttpStatus.FORBIDDEN),
+    LAST_SUPER_ADMIN(1053, "Phải còn ít nhất một tài khoản Quản trị viên cao nhất đang hoạt động", HttpStatus.CONFLICT),
+
+    PAYMENT_AMOUNT_MISMATCH(1054, "Giá đơn hàng đã thay đổi so với số tiền đã thanh toán, cửa hàng sẽ liên hệ hoàn tiền", HttpStatus.CONFLICT),
 
 
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
@@ -51,9 +76,18 @@ public enum ErrorCode {
     @Getter
     private String message;
 
+    /** HTTP status trả về khi ném AppException với mã này (mặc định 400). */
+    @Getter
+    private HttpStatus httpStatus;
+
     ErrorCode(int code, String message) {
+        this(code, message, HttpStatus.BAD_REQUEST);
+    }
+
+    ErrorCode(int code, String message, HttpStatus httpStatus) {
         this.code = code;
         this.message = message;
+        this.httpStatus = httpStatus;
     }
 
 }

@@ -1,5 +1,8 @@
 package com.n3.mebe.catalog.repository;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 
 import com.n3.mebe.catalog.entity.Review;
@@ -17,4 +20,7 @@ public interface IReviewRepository extends JpaRepository<Review, Integer> {
 
     @EntityGraph(attributePaths = {"user", "product"})
     List<Review> findByProductProductId(int prId);
+
+    @Query("SELECT r.user.userId FROM Review r WHERE r.reviewId = :id")
+    Optional<Integer> findOwnerIdById(@Param("id") int id);
 }

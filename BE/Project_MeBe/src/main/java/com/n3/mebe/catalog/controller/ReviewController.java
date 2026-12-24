@@ -1,5 +1,7 @@
 package com.n3.mebe.catalog.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.catalog.dto.request.ReviewRequest;
@@ -17,16 +19,19 @@ public class ReviewController {
 
     private final IReviewService reviewService;
 
+    @PreAuthorize("hasAuthority('review:create') and @access.isSelf(#request.userId)")
     @PostMapping("/create")
     Review create(@RequestBody ReviewRequest request) {
         return reviewService.addReview(request);
     }
 
+    @PreAuthorize("@access.can('review:manage', 'review', #id)")
     @PutMapping("/update/reviewId={id}")
     Review update(@PathVariable("id") int id, @RequestBody ReviewRequest request) {
         return reviewService.updateReview(id, request);
     }
 
+    @PreAuthorize("@access.can('review:manage', 'review', #id)")
     @DeleteMapping("/delete/reviewId={id}")
     String delete(@PathVariable("id") int id) {
         reviewService.deleteReview(id);

@@ -1,6 +1,31 @@
 package com.n3.mebe;
 
+import com.n3.mebe.order.dto.request.OrderItemRequest;
+import com.n3.mebe.order.dto.request.OrderUserCreateRequest;
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
+import com.n3.mebe.order.service.IOrderPricingService;
+import com.n3.mebe.order.service.IOrderService;
+import com.n3.mebe.order.service.impl.VNPayCheckoutService;
+import com.n3.mebe.payment.dto.PendingPayment;
+import com.n3.mebe.payment.dto.VNPayCallback;
+import com.n3.mebe.payment.repository.IPaymentRepository;
+import com.n3.mebe.payment.service.impl.VNPayService;
+import org.mockito.Mockito;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import com.n3.mebe.catalog.service.IProductService;
 import org.junit.jupiter.api.Tag;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,4 +64,81 @@ class ProjectMeBeApplicationTests {
         assertThat(categories).isEqualTo(3);
         assertThat(products).isPositive();
     }
+
+    @Autowired
+    private IProductService productService;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Test
+    void reserveAndReleaseStock_runOnSqlServer_andBumpVersion() {
+        Map<String, Object> before = jdbcTemplate.queryForMap(
+                "SELECT TOP 1 product_id, quantity, [version] FROM product WHERE quantity >= 2 ORDER BY product_id");
+        int id = ((Number) before.get("product_id")).intValue();
+        int quantity = ((Number) before.get("quantity")).intValue();
+        long version = ((Number) before.get("version")).longValue();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+
+        tx.executeWithoutResult(s -> productService.reserveStock(Map.of(id, 2)));
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
+                .isEqualTo(quantity - 2);
+        assertThat(jdbcTemplate.queryForObject("SELECT [version] FROM product WHERE product_id = ?", Long.class, id))
+                .isGreaterThan(version);
+
+        tx.executeWithoutResult(s -> productService.releaseStock(id, 2));
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
+                .isEqualTo(quantity);
+    }
+
+    @Autowired
+    private IOrderService orderService;
+    @Autowired
+    private IPaymentRepository paymentRepository;
+
+    /** URL quay về + IPN tới cùng lúc trên SQL Server thật (khoá, unique index có điều kiện của V5). */
+    @Test
+    void vnpayCallbacksInParallel_createOneOrder_onSqlServer() throws Exception {
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT TOP 1 product_id, quantity FROM product WHERE quantity >= 2 AND price > 0 ORDER BY product_id DESC");
+        int productId = ((Number) row.get("product_id")).intValue();
+        int quantity = ((Number) row.get("quantity")).intValue();
+        PlaceOrderRequest request = new PlaceOrderRequest();
+        request.setGuest(new OrderUserCreateRequest());
+        request.setShipAddress("1 Lê Lợi");
+        request.setItem(List.of(new OrderItemRequest(productId, 1)));
+        BigDecimal amount = pricingService.quote(request, null).total();
+
+        VNPayService vnPay = Mockito.mock(VNPayService.class);
+        Mockito.when(vnPay.verify(Mockito.any())).thenReturn(Optional.of(new VNPayCallback("IT-REF", "IT-TXN", amount, true, "00")));
+        Mockito.when(vnPay.findPending("IT-REF")).thenReturn(Optional.of(new PendingPayment(request, amount, null)));
+        VNPayCheckoutService checkout = new VNPayCheckoutService(vnPay, orderService, paymentRepository);
+
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        List<VNPayCheckoutService.Status> statuses = new ArrayList<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<VNPayCheckoutService.Status>> futures = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return checkout.confirm(Map.of()).status();
+                }));
+            }
+            start.countDown();
+            for (var future : futures) statuses.add(future.get(60, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(statuses).containsOnlyOnce(VNPayCheckoutService.Status.CONFIRMED)
+                .containsOnly(VNPayCheckoutService.Status.CONFIRMED, VNPayCheckoutService.Status.ALREADY_CONFIRMED);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM payment WHERE gateway_txn_ref = 'IT-REF'", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, productId))
+                .isEqualTo(quantity - 1);
+        // COD và đơn cũ để NULL: nhiều dòng NULL không đụng unique index
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM payment WHERE gateway_txn_ref IS NULL", Integer.class)).isGreaterThan(1);
+    }
+
+    @Autowired
+    private IOrderPricingService pricingService;
 }

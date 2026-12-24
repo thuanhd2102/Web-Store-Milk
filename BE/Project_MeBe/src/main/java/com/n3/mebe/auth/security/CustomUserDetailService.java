@@ -1,21 +1,21 @@
 package com.n3.mebe.auth.security;
 
-import lombok.RequiredArgsConstructor;
-
+import com.n3.mebe.shared.security.AuthorityResolver;
 import com.n3.mebe.user.entity.User;
 import com.n3.mebe.user.repository.IUserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
 
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailService implements UserDetailsService {
 
     private final IUserRepository userRepository;
+    private final AuthorityResolver authorityResolver;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -23,6 +23,11 @@ public class CustomUserDetailService implements UserDetailsService {
         if (user == null) {
             throw new UsernameNotFoundException("User not found");
         }
-        return new org.springframework.security.core.userdetails.User(username, user.getPassword(), new ArrayList<>());
+        var access = authorityResolver.resolve(user.getUserId());
+        return org.springframework.security.core.userdetails.User.withUsername(username)
+                .password(user.getPassword())
+                .disabled(!access.active())
+                .authorities(access.authorities().stream().map(SimpleGrantedAuthority::new).toList())
+                .build();
     }
 }

@@ -48,15 +48,15 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 
 Đây là các lỗ hổng sẽ bị khai thác ngay khi deploy public, cũng là phần còn dở của Phase 1 và Phase 2 cũ.
 
-- [ ] **A1. Đưa nghiệp vụ đặt hàng vào 1 use case có transaction.** Tạo `PlaceOrderService` (hoặc `OrderService.placeOrder`): kiểm tra kho, trừ kho, tạo đơn, tạo payment trong **một** `@Transactional`; controller chỉ gọi 1 hàm. Lỗi ở đâu thì rollback toàn bộ.
-- [ ] **A2. Trừ kho nguyên tử.** `UPDATE product SET quantity = quantity - :q WHERE product_id = :id AND quantity >= :q` và kiểm tra số dòng bị ảnh hưởng. Thêm `@Version` cho `Product` và `Order` (migration `V3__add_version.sql`), map `OptimisticLockException` → HTTP 409.
-- [ ] **A3. Server tự tính tiền.** Bỏ `totalAmount`, `price`, `paymentStatus` khỏi request; tính từ giá trong DB và voucher. Viết test cho voucher hết hạn, hết lượt, dưới mức tối thiểu.
+- [x] **A1. Đưa nghiệp vụ đặt hàng vào 1 use case có transaction.** Tạo `PlaceOrderService` (hoặc `OrderService.placeOrder`): kiểm tra kho, trừ kho, tạo đơn, tạo payment trong **một** `@Transactional`; controller chỉ gọi 1 hàm. Lỗi ở đâu thì rollback toàn bộ.
+- [x] **A2. Trừ kho nguyên tử.** `UPDATE product SET quantity = quantity - :q WHERE product_id = :id AND quantity >= :q` và kiểm tra số dòng bị ảnh hưởng. Thêm `@Version` cho `Product` và `Order` (migration `V3__add_version.sql`), map `OptimisticLockException` → HTTP 409.
+- [x] **A3. Server tự tính tiền.** Bỏ `totalAmount`, `price`, `paymentStatus` khỏi request; tính từ giá trong DB và voucher. Viết test cho voucher hết hạn, hết lượt, dưới mức tối thiểu.
 - [ ] **A4. Security thật.**
   - Chuyển sang `spring-boot-starter-oauth2-resource-server` (`JwtDecoder`/`JwtEncoder` có sẵn) thay cho filter tự viết; JWT có `exp`, `roles`; thêm refresh token.
   - `permitAll` chỉ cho `GET` của catalog; tạo/sửa/xoá kiểm tra theo **permission**, không theo role: `@PreAuthorize("hasAuthority('product:create')")`. Lý do: để sau này admin tự cấu hình quyền trên giao diện, xem [mục 4](#4-phân-quyền-động-cấu-hình-trên-giao-diện-low-code).
   - Kiểm tra quyền sở hữu: user chỉ xem/huỷ đơn của chính mình (lấy `userId` từ token, không từ request).
   - Sửa `/user/signup` bị chặn; OTP lưu theo key `otp:{email}` có TTL và giới hạn số lần thử.
-- [ ] **A5. VNPay:** kiểm tra `vnp_SecureHash`; xử lý IPN idempotent, tức là gọi lại nhiều lần vẫn không cộng/trừ 2 lần (lưu `transactionReference` unique).
+- [x] **A5. VNPay:** kiểm tra `vnp_SecureHash`; xử lý IPN idempotent, tức là gọi lại nhiều lần vẫn không cộng/trừ 2 lần (lưu `transactionReference` unique).
 - [ ] **A6. Validate:** `@Valid` + Bean Validation trên mọi request DTO; lỗi trả về theo chuẩn `ProblemDetail` (RFC 9457, Spring hỗ trợ sẵn).
 
 ### Giai đoạn B: Nền tảng hạ tầng (song song được với A)
@@ -65,7 +65,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 - [ ] **B2. Java 21 + virtual threads** (`spring.threads.virtual.enabled=true`): tăng thông lượng cho các request chờ I/O (DB, Cloudinary, SMTP) mà không phải đổi code.
 - [ ] **B3. OpenAPI:** `springdoc-openapi`, có Swagger UI tại `/swagger-ui.html`. FE có thể sinh client TypeScript từ đó.
 - [ ] **B4. Quan sát hệ thống:** Actuator (`/actuator/health`, `/actuator/prometheus`), Micrometer, log JSON có `traceId`. Health check dùng luôn cho Docker/K8s.
-- [ ] **B5. CI GitHub Actions:** build + unit test + integration test (Testcontainers) cho mỗi PR vào `dev`/`main`; build Docker image.
+- [x] **B5. CI GitHub Actions:** build + unit test + integration test (Testcontainers) cho mỗi PR vào `dev`/`main`; build Docker image.
 - [ ] **B6. Docker:** `docker-compose.yml` dùng đường dẫn tương đối; image build bằng `./mvnw spring-boot:build-image` hoặc Dockerfile multi-stage; profile `dev`/`prod` tách riêng.
 - [ ] **B7. Code quality:** Spotless (format), Checkstyle hoặc PMD; JaCoCo đặt ngưỡng coverage cho `order`, `payment`.
 
@@ -196,12 +196,12 @@ Low-code thật sự thường cần cả **phạm vi**: nhân viên chỉ xem �
 
 ### 4.9 Việc cần làm (gộp vào giai đoạn A4 và C)
 
-- [ ] IAM1. Khai báo permission cho từng module + `PermissionProvider`; đồng bộ bảng `permission` lúc khởi động.
-- [ ] IAM2. Migration `role`, `role_permission`, `user_role`, `permission_audit`; chuyển dữ liệu từ `user.role`.
-- [ ] IAM3. `UserDetailsService` / JWT converter nạp authorities từ role → permission (có cache Redis).
-- [ ] IAM4. Gắn `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu và endpoint admin; `PermissionEvaluator` cho quyền `:own`.
-- [ ] IAM5. API quản trị role/quyền + `GET /me/permissions`; audit log.
-- [ ] IAM6. Test: mỗi endpoint có ít nhất 1 test "có quyền → 2xx" và 1 test "không quyền → 403". Có thể sinh tự động từ danh sách permission.
+- [x] IAM1. Khai báo permission cho từng module + `PermissionProvider`; đồng bộ bảng `permission` lúc khởi động.
+- [x] IAM2. Migration `role`, `role_permission`, `user_role`, `permission_audit`; chuyển dữ liệu từ `user.role`.
+- [x] IAM3. `UserDetailsService` / JWT converter nạp authorities từ role → permission (có cache Redis).
+- [x] IAM4. Gắn `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu và endpoint admin; `PermissionEvaluator` cho quyền `:own`.
+- [x] IAM5. API quản trị role/quyền + `GET /me/permissions`; audit log.
+- [x] IAM6. Test: mỗi endpoint có ít nhất 1 test "có quyền → 2xx" và 1 test "không quyền → 403". Có thể sinh tự động từ danh sách permission.
 
 ---
 

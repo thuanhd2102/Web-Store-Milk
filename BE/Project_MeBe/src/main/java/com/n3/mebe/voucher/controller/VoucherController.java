@@ -1,5 +1,7 @@
 package com.n3.mebe.voucher.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import lombok.RequiredArgsConstructor;
 
 
@@ -30,6 +32,7 @@ public class VoucherController {
      */
 
     // Tạo voucher
+    @PreAuthorize("hasAuthority('voucher:manage')")
     @PostMapping("/create")
     ResponseEntity<ResponseData> createVoucher(@RequestBody VoucherRequest request) {
         boolean check = iVoucherService.createVoucher(request);
@@ -47,6 +50,7 @@ public class VoucherController {
     }
 
     // Update voucher
+    @PreAuthorize("hasAuthority('voucher:manage')")
     @PutMapping("/update/vId={id}")
     ResponseEntity<ResponseData> updateVoucher(@PathVariable("id") int id, @RequestBody VoucherRequest request) {
         boolean check = iVoucherService.updateVoucher(id,request);
@@ -64,6 +68,7 @@ public class VoucherController {
     }
 
     //Update active
+    @PreAuthorize("hasAuthority('voucher:manage')")
     @PutMapping("/update/active/vId={id}")
     ResponseEntity<ResponseData> setActive(@PathVariable("id") int id, @RequestParam boolean status) {
         boolean check = iVoucherService.setActive(id ,status);
@@ -81,6 +86,7 @@ public class VoucherController {
     }
 
     //Update public
+    @PreAuthorize("hasAuthority('voucher:manage')")
     @PutMapping("/update/public/vId={id}")
     ResponseEntity<ResponseData> setPublic(@PathVariable("id") int id, @RequestParam boolean status) {
         boolean check = iVoucherService.setPublic(id ,status);
@@ -116,6 +122,7 @@ public class VoucherController {
     }
 
 
+    @PreAuthorize("hasAuthority('voucher:manage')")
     @DeleteMapping("/delete/vId={id}")
     ResponseEntity<ResponseData> setPublic(@PathVariable("id") int id) {
         iVoucherService.deleteVoucher(id);

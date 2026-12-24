@@ -4,11 +4,14 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import java.math.BigDecimal;
 
 import com.n3.mebe.catalog.entity.Product;
+import com.n3.mebe.catalog.entity.ProductStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -53,4 +56,30 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
 
     @Query("SELECT p FROM Product p WHERE p.quantity = 0")
     List<Product> findAllByOrderByQuantityOut();
+
+    /**
+     * Trừ kho nguyên tử: chỉ trừ khi còn đủ hàng. Trả về số dòng bị ảnh hưởng (0 = không đủ hàng).
+     * DB khoá dòng trong lúc UPDATE nên 2 request đồng thời không thể cùng bán quá tồn kho.
+     * Tăng version để thao tác đang giữ bản Product cũ (vd. admin sửa sản phẩm) bị từ chối.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.quantity = p.quantity - :qty, p.totalSold = p.totalSold + :qty, "
+            + "p.version = p.version + 1 "
+            + "WHERE p.productId = :id AND p.quantity >= :qty")
+    int reserveStock(@Param("id") int productId, @Param("qty") int quantity);
+
+    /** Trả hàng về kho (huỷ đơn), đặt lại trạng thái "Còn hàng". */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.quantity = p.quantity + :qty, p.totalSold = p.totalSold - :qty, "
+            + "p.status = :status, p.version = p.version + 1 "
+            + "WHERE p.productId = :id")
+    int releaseStock(@Param("id") int productId, @Param("qty") int quantity,
+                     @Param("status") ProductStatus inStock);
+
+    /** Đánh dấu "Hết hàng" cho các sản phẩm vừa bị trừ về 0. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.status = :status, p.version = p.version + 1 "
+            + "WHERE p.productId IN :ids AND p.quantity <= 0")
+    int markStatusWhenEmpty(@Param("ids") Collection<Integer> productIds,
+                            @Param("status") ProductStatus outOfStock);
 }

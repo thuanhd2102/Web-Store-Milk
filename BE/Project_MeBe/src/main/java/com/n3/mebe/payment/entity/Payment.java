@@ -43,6 +43,10 @@ public class Payment {
     @Column(name = "transaction_reference")
     private String transactionReference;
 
+    /** Mã gửi sang cổng thanh toán (vnp_TxnRef). Unique trong DB (V5); null với COD và đơn cũ. */
+    @Column(name = "gateway_txn_ref")
+    private String gatewayTxnRef;
+
     @Column(name = "created_at")
     private Date createAt;
 
