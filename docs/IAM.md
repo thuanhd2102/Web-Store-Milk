@@ -69,8 +69,16 @@ Mã phản hồi:
 | `PUT /api/v1/iam/roles/{id}` | `iam:role:manage` | Sửa role; gửi kèm `version` để chống ghi đè (lệch version trả 409) |
 | `DELETE /api/v1/iam/roles/{id}` | `iam:role:manage` | Xoá role (không phải role hệ thống, không ai đang dùng) |
 | `GET/PUT /api/v1/iam/users/{id}/roles` | `iam:role:read` / `iam:user-role:assign` | Xem / thay toàn bộ role của user: `{"roleIds":[...]}` |
+| `GET /api/v1/iam/users/roles?ids=1,2,3` | `iam:role:read` | Role của nhiều user một lượt (cho trang danh sách) |
 | `GET /api/v1/iam/audit?targetType=USER&targetId=2&page=0&size=20` | `iam:audit:read` | Nhật ký phân quyền |
 | `GET /api/v1/me/permissions` | Đã đăng nhập | FE ẩn/hiện menu và nút theo quyền. FE chỉ ẩn cho dễ dùng, BE vẫn luôn kiểm tra |
+
+### Trên FE
+
+- Trang `/admin/role` (tab Vai trò, Nhật ký) và nút gán vai trò ở `/admin/user`. Danh sách quyền lấy từ API nên thêm quyền ở BE là tự hiện.
+- `service/access.js`: `useAccess().can("order:update")` để ẩn/hiện nút trong trang admin.
+- `components/navbarAdmin/adminMenu.js`: thêm mục menu = thêm một dòng. Route admin khai báo quyền bằng `anyOf` trong `App.js`.
+- FE chỉ ẩn cho dễ dùng, BE vẫn luôn kiểm tra.
 
 ## 7. Dữ liệu (migration `V4__iam.sql`)
 
