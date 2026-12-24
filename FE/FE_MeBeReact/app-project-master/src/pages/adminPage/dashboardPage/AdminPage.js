@@ -1,5 +1,4 @@
 import "./AdminPage.css";
-import User from "../../../components/user/User";
 import { useEffect, useState, useMemo } from "react";
 import { meBeSrc } from "../../../service/meBeSrc";
 import Successful from "../../../components/popupSuccessful/Successful";
@@ -179,7 +178,6 @@ export default function AdminPage() {
 
   return (
     <div className="adminpage">
-      <User />
       <Successful show={showModal} onHide={() => setShowModal(false)} message={"Cập nhật trạng thái thành công"} />
       <TrackingPopup show={showTrackingPopUp} handleClose={handleCloseTrackingPopUp} orderId={currentOrderId} />
 

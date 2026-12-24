@@ -1,8 +1,20 @@
 import { Dropdown, Space } from 'antd';
 import './UserDropDown.css'
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { iamService } from '../../service/iamService';
+import { firstAdminPath } from '../navbarAdmin/adminMenu';
 
 const UserDropdown = ({ user, logoutBtn }) => {
+  const [adminPath, setAdminPath] = useState(null);
+
+  // Hiện mục quản trị theo quyền, nên vai trò tự tạo cũng vào được
+  useEffect(() => {
+    if (!user?.id) return;
+    iamService.getMyPermissions()
+      .then((res) => setAdminPath(firstAdminPath(res.data)))
+      .catch(() => setAdminPath(null));
+  }, [user?.id]);
 
   const menuItems = [
     {
@@ -19,10 +31,9 @@ const UserDropdown = ({ user, logoutBtn }) => {
     },
   ];
 
-  // Thêm mục Admin nếu người dùng có vai trò 'admin' hoặc 'staff'
-  if (user && (user.role === 'admin' || user.role === 'staff')) {
+  if (adminPath) {
     menuItems.push({
-      label: <NavLink to={"/admin"}>Quản trị viên</NavLink>,
+      label: <NavLink to={adminPath}>Trang quản trị</NavLink>,
       key: "4",
     });
   }

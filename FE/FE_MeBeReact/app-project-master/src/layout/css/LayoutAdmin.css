@@ -9846,5 +9846,6 @@
   .admin-content {
     display: flex;
     flex: 1;
+    min-width: 0; /* bảng rộng tự cuộn ngang, không đẩy cả trang */
     flex-direction: column;
   }

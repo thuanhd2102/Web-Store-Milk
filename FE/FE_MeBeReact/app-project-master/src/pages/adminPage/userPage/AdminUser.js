@@ -5,12 +5,21 @@ import Pagination from '../../../components/pagination/Pagination';
 import PopupAddUser from "./addUser/PopupAddUser";
 import PopupUpdateUser from "./updateUser/PopupUpdateUser";
 import PopupDetailUser from "./detailUser/PopupDetailUser";
+import UserRolesModal from "./userRoles/UserRolesModal";
+import { iamService } from "../../../service/iamService";
+import { useAccess } from "../../../service/access";
+import { errorMessage } from "../../../service/errorMessage";
+import { Tag, notification } from "antd";
 
 export default function AdminUser() {
   const [showAddUser, setShowAddUser] = useState(false);
   const [showDetailUser, setShowDetailUser] = useState(false);
   const [showUpdateUser, setShowUpdateUser] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState(null);
+  const { can, reload: reloadAccess } = useAccess();
+  const canReadRoles = can("iam:role:read");
+  const [rolesByUser, setRolesByUser] = useState({});
+  const [assigningUser, setAssigningUser] = useState(null);
 
   /**
    * Get list user from backend
@@ -76,7 +85,7 @@ export default function AdminUser() {
         ))
       })
       .catch((err) => {
-        console.log("Error updating user status", err);
+        notification.error({ message: "Không đổi được trạng thái", description: errorMessage(err) });
       });
   };
   //------End------//
@@ -109,16 +118,45 @@ export default function AdminUser() {
   const currentUsers = users.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
   const totalPages = Math.ceil(users.length / usersPerPage);
 
+  // Vai trò thật nằm ở module phân quyền, lấy theo từng trang
+  const visibleIds = currentUsers.map((user) => user.id).join(",");
+  useEffect(() => {
+    if (!canReadRoles || !visibleIds) return;
+    iamService.getRolesOfUsers(visibleIds)
+      .then((res) => setRolesByUser((prev) => ({
+        ...prev,
+        ...Object.fromEntries(res.data.map((item) => [item.userId, item.roles])),
+      })))
+      .catch((err) => notification.error({ message: "Không tải được vai trò", description: errorMessage(err) }));
+  }, [visibleIds, canReadRoles]);
+
+  const handleRolesSaved = (userId, roles) => {
+    setRolesByUser((prev) => ({ ...prev, [userId]: roles }));
+    setAssigningUser(null);
+    reloadAccess(); // có thể vừa đổi quyền của chính mình
+  };
+
+  const renderRoles = (user) => {
+    const roles = rolesByUser[user.id];
+    if (!roles) return getRole(user.role);
+    if (roles.length === 0) return "Chưa có vai trò";
+    return roles.map((role) => <Tag key={role.roleId}>{role.name}</Tag>);
+  };
+
   return (
     <div className="admin-user">
       <PopupAddUser show={showAddUser} handleClose={() => setShowAddUser(false)} />
       <PopupUpdateUser show={showUpdateUser} handleClose={() => setShowUpdateUser(false)} user_id={selectedUserId} />
-      <PopupDetailUser show={showDetailUser} handleClose={() => setShowDetailUser(false)} user_id={selectedUserId} />
+      <PopupDetailUser show={showDetailUser} handleClose={() => setShowDetailUser(false)} user_id={selectedUserId} roles={rolesByUser[selectedUserId]} />
+
+      <UserRolesModal user={assigningUser} onClose={() => setAssigningUser(null)} onSaved={handleRolesSaved} />
 
       <h1>Quản lý người dùng</h1>
 
       <div className="admin-user_action">
-        <button className="btn-add_user" onClick={() => setShowAddUser(true)}> + Thêm người dùng mới</button>
+        {can("user:create") ? (
+          <button className="btn-add_user" onClick={() => setShowAddUser(true)}> + Thêm người dùng mới</button>
+        ) : <span />}
         <div className="admin-user_search">
           <input type="text" className="admin-user_searchinput" placeholder="Nhập tên người dùng cần tìm" onChange={handleSearchChange} value={searchTerm} />
           <i id="search" className="fa-solid fa-magnifying-glass"></i>
@@ -134,7 +172,7 @@ export default function AdminUser() {
               <th>Email</th>
               <th>Ngày lập</th>
               <th>Khóa</th>
-              <th>Ủy quyền</th>
+              <th>Vai trò</th>
               <th>Thao tác</th>
             </tr>
           </thead>
@@ -152,23 +190,30 @@ export default function AdminUser() {
                       className="checkbox"
                       id={`checkbox-${index}`}
                       checked={user.status !== "active"}
+                      disabled={!can("user:ban")}
                       onChange={(event) => handleStatusChange(user.id, event)}
                     />
-                    {console.log(user.status)}
                     <label className="switch" htmlFor={`checkbox-${index}`}>
                       <span className="slider"></span>
                     </label>
                   </div>
                 </td>
-                <td>{getRole(user.role)}</td>
+                <td>{renderRoles(user)}</td>
                 <td>
                   <div className="action">
                     <button className="btn btn-warning btn-sm" onClick={() => { setShowDetailUser(true); setSelectedUserId(user.id) }}>
                       <i className="fa-solid fa-eye"></i>
                     </button>
-                    <button className="btn btn-success btn-sm" onClick={() => { setShowUpdateUser(true); setSelectedUserId(user.id) }}>
-                      <i className="fa-solid fa-pen-to-square"></i>
-                    </button>
+                    {can("user:update:all") && (
+                      <button className="btn btn-success btn-sm" title="Sửa thông tin" onClick={() => { setShowUpdateUser(true); setSelectedUserId(user.id) }}>
+                        <i className="fa-solid fa-pen-to-square"></i>
+                      </button>
+                    )}
+                    {canReadRoles && can("iam:user-role:assign") && (
+                      <button className="btn btn-primary btn-sm" title="Gán vai trò" aria-label={`Gán vai trò cho ${user.firstName} ${user.lastName}`} onClick={() => setAssigningUser(user)}>
+                        <i className="fa-solid fa-user-shield"></i>
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
