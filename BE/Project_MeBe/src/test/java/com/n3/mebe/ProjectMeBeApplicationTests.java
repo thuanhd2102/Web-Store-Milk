@@ -110,7 +110,7 @@ class ProjectMeBeApplicationTests {
             statuses.add(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login")
                     .param("username", "khong-ton-tai").param("password", "x")).andReturn().getResponse().getStatus());
         }
-        assertThat(statuses.get(0)).isEqualTo(200);
+        assertThat(statuses.get(0)).isEqualTo(401);
         assertThat(statuses).contains(429);
     }
 

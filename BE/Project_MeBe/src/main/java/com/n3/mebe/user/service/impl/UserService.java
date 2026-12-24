@@ -517,7 +517,7 @@ public class UserService implements IUserService {
             iUserRepository.save(user);
             msg = "Thay đổi mật khẩu thành công";
         }else{
-            msg = "Mật khẩu cũ không khớp";
+            throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);
         }
         return msg;
     }// </editor-fold>
