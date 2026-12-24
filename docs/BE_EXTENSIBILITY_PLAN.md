@@ -57,7 +57,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
   - Kiểm tra quyền sở hữu: user chỉ xem/huỷ đơn của chính mình (lấy `userId` từ token, không từ request).
   - Sửa `/user/signup` bị chặn; OTP lưu theo key `otp:{email}` có TTL và giới hạn số lần thử.
 - [x] **A5. VNPay:** kiểm tra `vnp_SecureHash`; xử lý IPN idempotent, tức là gọi lại nhiều lần vẫn không cộng/trừ 2 lần (lưu `transactionReference` unique).
-- [ ] **A6. Validate:** `@Valid` + Bean Validation trên mọi request DTO; lỗi trả về theo chuẩn `ProblemDetail` (RFC 9457, Spring hỗ trợ sẵn).
+- [x] **A6. Validate:** `@Valid` + Bean Validation trên mọi request DTO. Lỗi trả trong envelope sẵn có (`data = {trường: lỗi}`) thay vì `ProblemDetail`, vì FE đọc mọi response qua envelope.
 
 ### Giai đoạn B: Nền tảng hạ tầng (song song được với A)
 

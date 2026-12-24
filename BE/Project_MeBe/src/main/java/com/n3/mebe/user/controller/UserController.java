@@ -22,7 +22,11 @@ import com.n3.mebe.notification.service.ISendMailService;
 import com.n3.mebe.auth.service.impl.OtpService;
 import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.shared.validation.Rules;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -54,7 +58,7 @@ public class UserController {
     //Đăng ký thành công gửi Email thông báo
     @RateLimit(name = "signup", max = 10, windowSeconds = 600)
     @PostMapping("/signup")
-    public ResponseEntity<ResponseData> createUser(@RequestBody @Valid UserCreateRequest request) {
+    public ResponseEntity<ResponseData> createUser(@Valid @RequestBody UserCreateRequest request) {
         boolean check = userService.createUser(request);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -78,7 +82,7 @@ public class UserController {
 
     @PreAuthorize("hasAuthority('user:create') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
     @PostMapping("/admin/signup")
-    public ResponseEntity<ResponseData> createUserForAdmin(@RequestBody @Valid UserCreateForAdminRequest request) {
+    public ResponseEntity<ResponseData> createUserForAdmin(@Valid @RequestBody UserCreateForAdminRequest request) {
         boolean check = userService.createUserForAdmin(request);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -95,7 +99,8 @@ public class UserController {
 
     @RateLimit(name = "otp-send", max = 5, windowSeconds = 600)
     @PostMapping("/send_otp_mail")
-    public ResponseEntity<ResponseData> sendOtpEmailExist(@RequestParam String email) {
+    public ResponseEntity<ResponseData> sendOtpEmailExist(
+            @RequestParam @NotBlank(message = Rules.EMAIL_REQUIRED) @Email(message = Rules.EMAIL_MSG) String email) {
         boolean check = sendMailService.sendOtpCheckEmailExist(email);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -121,7 +126,7 @@ public class UserController {
     //Update guest to user
     @RateLimit(name = "signup", max = 10, windowSeconds = 600)
     @PostMapping("/signup_guest")
-    public ResponseEntity<ResponseData> updateGuestToUser(@RequestBody @Valid UserCreateRequest request) {
+    public ResponseEntity<ResponseData> updateGuestToUser(@Valid @RequestBody UserCreateRequest request) {
         boolean check = userService.updateGuestToUser(request);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -140,7 +145,7 @@ public class UserController {
     //Update user by id
     @PreAuthorize("@access.isSelfOr(#user_id, 'user:update:all')")
     @PutMapping("/update/{user_id}")
-    public String updateUserById(@PathVariable("user_id") int user_id, @RequestBody UserUpdateRequest request) {
+    public String updateUserById(@PathVariable("user_id") int user_id, @Valid @RequestBody UserUpdateRequest request) {
         String msg;
         boolean check = userService.updateUserById(user_id , request);
         if (check){
@@ -169,7 +174,7 @@ public class UserController {
     //Update user by id for admin
     @PreAuthorize("hasAuthority('user:update:all') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
     @PutMapping("/update_admin/uId={user_id}")
-    public String updateUserForAdmin(@PathVariable("user_id") int user_id, @RequestBody UserUpdateForAdminRequest request) {
+    public String updateUserForAdmin(@PathVariable("user_id") int user_id, @Valid @RequestBody UserUpdateForAdminRequest request) {
         String msg;
         boolean check = userService.updateUserByIdForAdmin(user_id , request);
         if (check){
@@ -197,7 +202,7 @@ public class UserController {
     @PutMapping("/change_password/uId={user_id}")
     public String changePasswordUser(@PathVariable("user_id") int user_id,
                                      @RequestParam String passwordOld,
-                                     @RequestParam String passwordNew) {
+                                     @RequestParam @Size(min = Rules.PASSWORD_MIN, max = Rules.PASSWORD_MAX, message = Rules.PASSWORD_MSG) String passwordNew) {
         return userService.changePassword(user_id, passwordOld, passwordNew);
     }
 

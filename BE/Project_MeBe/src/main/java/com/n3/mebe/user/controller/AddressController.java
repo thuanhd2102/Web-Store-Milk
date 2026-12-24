@@ -32,7 +32,7 @@ public class AddressController {
     @PreAuthorize("@access.isSelfOr(#userId, 'address:manage:all')")
     @PostMapping("/create/{userId}")
     ResponseEntity<ResponseData> createAddress(
-            @RequestBody CreateAddressRequest request,
+            @Valid @RequestBody CreateAddressRequest request,
             @PathVariable("userId") int userId) {
         boolean check = addressSerivce.createAddress(userId, request);
         ResponseData responseData = new ResponseData();
@@ -50,7 +50,7 @@ public class AddressController {
 
     @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
     @PutMapping("/update/{id}")
-    ResponseEntity<ResponseData> updateAddress(@RequestBody UpdateAddressRequest request,
+    ResponseEntity<ResponseData> updateAddress(@Valid @RequestBody UpdateAddressRequest request,
             @PathVariable("id") int addressId) {
         boolean check = addressSerivce.updateAddress(addressId, request);
         ResponseData responseData = new ResponseData();

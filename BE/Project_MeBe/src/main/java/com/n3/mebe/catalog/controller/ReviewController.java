@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
@@ -21,13 +22,13 @@ public class ReviewController {
 
     @PreAuthorize("hasAuthority('review:create') and @access.isSelf(#request.userId)")
     @PostMapping("/create")
-    Review create(@RequestBody ReviewRequest request) {
+    Review create(@Valid @RequestBody ReviewRequest request) {
         return reviewService.addReview(request);
     }
 
     @PreAuthorize("@access.can('review:manage', 'review', #id)")
     @PutMapping("/update/reviewId={id}")
-    Review update(@PathVariable("id") int id, @RequestBody ReviewRequest request) {
+    Review update(@PathVariable("id") int id, @Valid @RequestBody ReviewRequest request) {
         return reviewService.updateReview(id, request);
     }
 

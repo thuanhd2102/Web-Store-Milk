@@ -5,9 +5,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.shared.dto.ResponseData;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
+import com.n3.mebe.shared.validation.JsonPart;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
 import com.n3.mebe.catalog.entity.ProductStatus;
 import com.n3.mebe.catalog.service.IProductService;
@@ -17,7 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -26,6 +27,7 @@ import java.util.List;
 public class ProductController {
 
     private final IProductService productService;
+    private final JsonPart jsonPart;
 
 
 
@@ -39,17 +41,10 @@ public class ProductController {
     @PostMapping(value = "/create_product", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createProduct(@RequestPart("file") MultipartFile file, @RequestPart("product") String productJson) {
 
-        // Convert JSON string to ProductRequest object
-        ObjectMapper objectMapper = new ObjectMapper();
-        ProductRequest request;
-        try {
-            request = objectMapper.readValue(productJson, ProductRequest.class);
-        } catch (IOException e) {
-            return new ResponseEntity<>("Invalid product JSON", HttpStatus.BAD_REQUEST);
-        }
-
+        ProductRequest request = jsonPart.read(productJson, ProductRequest.class);
         ResponseData responseData = new ResponseData();
         boolean isSuccess = productService.createProduct(file, request);
+        if (!isSuccess) throw new AppException(ErrorCode.PRODUCT_SAVE_FAILED);
         responseData.setData(isSuccess);
         return new ResponseEntity<>(responseData, HttpStatus.OK);
     }
@@ -61,16 +56,10 @@ public class ProductController {
                                            @RequestPart(value = "file", required = false) MultipartFile file,
                                            @RequestPart("product") String productJson) {
 
-        // Convert JSON string to ProductRequest object
-        ObjectMapper objectMapper = new ObjectMapper();
-        ProductRequest request;
-        try {
-            request = objectMapper.readValue(productJson, ProductRequest.class);
-        } catch (IOException e) {
-            return new ResponseEntity<>("Invalid product JSON", HttpStatus.BAD_REQUEST);
-        }
+        ProductRequest request = jsonPart.read(productJson, ProductRequest.class);
         ResponseData responseData = new ResponseData();
         boolean isSuccess = productService.updateProduct(id ,file, request);
+        if (!isSuccess) throw new AppException(ErrorCode.PRODUCT_SAVE_FAILED);
         responseData.setData(isSuccess);
         return new ResponseEntity<>(responseData, HttpStatus.OK);
     }

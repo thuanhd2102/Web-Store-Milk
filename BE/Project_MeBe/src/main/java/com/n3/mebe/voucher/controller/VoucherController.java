@@ -1,5 +1,6 @@
 package com.n3.mebe.voucher.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,7 @@ public class VoucherController {
     // Tạo voucher
     @PreAuthorize("hasAuthority('voucher:manage')")
     @PostMapping("/create")
-    ResponseEntity<ResponseData> createVoucher(@RequestBody VoucherRequest request) {
+    ResponseEntity<ResponseData> createVoucher(@Valid @RequestBody VoucherRequest request) {
         boolean check = iVoucherService.createVoucher(request);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -52,7 +53,7 @@ public class VoucherController {
     // Update voucher
     @PreAuthorize("hasAuthority('voucher:manage')")
     @PutMapping("/update/vId={id}")
-    ResponseEntity<ResponseData> updateVoucher(@PathVariable("id") int id, @RequestBody VoucherRequest request) {
+    ResponseEntity<ResponseData> updateVoucher(@PathVariable("id") int id, @Valid @RequestBody VoucherRequest request) {
         boolean check = iVoucherService.updateVoucher(id,request);
         ResponseData responseData = new ResponseData();
         if (check) {

@@ -3,6 +3,7 @@ package com.n3.mebe.shared.exception;
 
 import com.n3.mebe.shared.dto.ApiResponse;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -12,10 +13,19 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+import java.util.Arrays;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -45,11 +55,12 @@ public class GlobalExceptionHandler {
     }
 
     // JSON sai định dạng hoặc giá trị enum không hợp lệ (vd. status = "abc")
-    @ExceptionHandler(value = {HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler(value = {HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class, MissingServletRequestPartException.class})
     ResponseEntity<ApiResponse<Object>> handleBadRequest(Exception e) {
         ApiResponse<Object> apiResponse = ApiResponse.builder()
                 .status(HttpStatus.BAD_REQUEST.value())
-                .message("Dữ liệu gửi lên không hợp lệ")
+                .message(ErrorCode.INVALID_REQUEST.getMessage())
                 .data(null)
                 .pageSize(null)
                 .currentPage(null)
@@ -58,21 +69,44 @@ public class GlobalExceptionHandler {
     }
 
 
+    // @Valid @RequestBody
     @ExceptionHandler(value = MethodArgumentNotValidException.class)
     ResponseEntity<ApiResponse<Object>> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
-        String enumkey = e.getFieldError().getDefaultMessage();
+        Map<String, String> errors = new TreeMap<>();
+        e.getFieldErrors().forEach(f -> addError(errors, f.getField(), f.getDefaultMessage()));
+        return invalid(errors);
+    }
 
-        ErrorCode errorCode = ErrorCode.INVALIDATE_MESSAGE_KEY;
+    // Quy tắc đặt thẳng trên @RequestParam (và @Valid @RequestBody nằm cùng method đó)
+    @ExceptionHandler(value = HandlerMethodValidationException.class)
+    ResponseEntity<ApiResponse<Object>> handleMethodValidation(HandlerMethodValidationException e) {
+        Map<String, String> errors = new TreeMap<>();
+        e.getAllValidationResults().forEach(r -> r.getResolvableErrors().forEach(x -> addError(errors,
+                x instanceof FieldError f ? f.getField() : r.getMethodParameter().getParameterName(), x.getDefaultMessage())));
+        return invalid(errors);
+    }
 
-        try {
-            errorCode = ErrorCode.valueOf(enumkey);
-        }catch (IllegalArgumentException exception){
+    // Phần JSON của request multipart (JsonPart)
+    @ExceptionHandler(value = ConstraintViolationException.class)
+    ResponseEntity<ApiResponse<Object>> handleConstraintViolation(ConstraintViolationException e) {
+        Map<String, String> errors = new TreeMap<>();
+        e.getConstraintViolations().forEach(v -> addError(errors, v.getPropertyPath().toString(), v.getMessage()));
+        return invalid(errors);
+    }
 
-        }
+    /** message của annotation là tên ErrorCode hoặc câu thông báo. Mỗi trường chỉ giữ một lỗi. */
+    private static void addError(Map<String, String> errors, String field, String message) {
+        String text = Arrays.stream(ErrorCode.values()).filter(c -> c.name().equals(message))
+                .findFirst().map(ErrorCode::getMessage).orElse(message);
+        errors.merge(field, text, (a, b) -> a.compareTo(b) <= 0 ? a : b);
+    }
+
+    /** 400; data = {trường: lỗi} để FE hiện dưới từng ô, message gộp các lỗi để hiện một thông báo. */
+    private static ResponseEntity<ApiResponse<Object>> invalid(Map<String, String> errors) {
         ApiResponse<Object> apiResponse = ApiResponse.builder()
                 .status(HttpStatus.BAD_REQUEST.value())
-                .message(errorCode.getMessage())
-                .data(null)
+                .message(errors.values().stream().distinct().collect(Collectors.joining(". ")))
+                .data(errors)
                 .pageSize(null)
                 .currentPage(null)
                 .build();

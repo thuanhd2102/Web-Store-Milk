@@ -42,7 +42,7 @@ public class AddressService implements IAddressService {
                 .orElseThrow( () -> new AppException(ErrorCode.NO_USER_EXIST));
         List<Address> addresses = user.getListAddress();
         for (Address address : addresses) {
-            if (address.getAddress().equals(request.getAddress())) {
+            if (request.getAddress().equals(address.getAddress())) {
                 throw new AppException(ErrorCode.Address_EXIST);
             }
         }
@@ -62,25 +62,19 @@ public class AddressService implements IAddressService {
     // <editor-fold default state="collapsed" desc="Update Address">
     @Override
     public boolean updateAddress(int addressId, UpdateAddressRequest request) {
-        boolean result = false;
-        // Lấy ra địa chỉ dựa vào Id của địa chỉ
         Address address = addressRepository.findById(addressId)
                 .orElseThrow( () -> new AppException(ErrorCode.Address_NO_EXIST));
 
-
-        List<Address> addresses = address.getUser().getListAddress();
-        for (Address address1 : addresses) {
-            if (address.getAddress().equals(request.getAddress())) {
+        // Chỉ so với các địa chỉ KHÁC của user: giữ nguyên địa chỉ, đổi tên gợi nhớ là hợp lệ
+        for (Address other : address.getUser().getListAddress()) {
+            if (other.getAddressId() != addressId && request.getAddress().equals(other.getAddress())) {
                 throw new AppException(ErrorCode.Address_EXIST);
             }
         }
-        if (!request.getAddress().equals(address.getAddress())){
-            address.setTitle(request.getTitle());
-            address.setAddress(request.getAddress());
-            addressRepository.save(address);
-            result = true;
-        }
-        return result;
+        address.setTitle(request.getTitle());
+        address.setAddress(request.getAddress());
+        addressRepository.save(address);
+        return true;
     }// </editor-fold>
 
     // <editor-fold default state="collapsed" desc="Update Default">

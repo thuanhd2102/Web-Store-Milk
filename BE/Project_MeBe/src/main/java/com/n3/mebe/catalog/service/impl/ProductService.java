@@ -92,9 +92,16 @@ public class ProductService implements IProductService {
      *
      */
 
+    private SubCategory requireSubCategory(int id) {
+        SubCategory subCategory = iSubCategoryRepository.findBySubCateId(id);
+        if (subCategory == null) throw new AppException(ErrorCode.SUB_CATEGORY_NO_EXIST);
+        return subCategory;
+    }
+
     // <editor-fold default state="collapsed" desc="Create Product">
     @Override
     public boolean createProduct(MultipartFile file, ProductRequest request) {
+        SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
         boolean isInsertedSuccess = false;
         try {
             String folder = "Product";
@@ -103,7 +110,6 @@ public class ProductService implements IProductService {
                 Product product = new Product();
                 product.setImages(imageUrl);
 
-                SubCategory subCategory = iSubCategoryRepository.findBySubCateId(request.getSubCategoryId());
                 product.setSubCategory(subCategory);
 
                 productMapper.applyRequestToProduct(request, product, true);
@@ -126,6 +132,7 @@ public class ProductService implements IProductService {
     public boolean updateProduct(int id, MultipartFile file, ProductRequest request) {
         Product product = productRepository.findById(id).
                 orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NO_EXIST));
+        SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
         boolean isInsertedSuccess = false;
         try {
             String folder = "Product";
@@ -138,7 +145,6 @@ public class ProductService implements IProductService {
                 product.setImages(imageUrl);
             }
 
-            SubCategory subCategory = iSubCategoryRepository.findBySubCateId(request.getSubCategoryId());
             product.setSubCategory(subCategory);
 
             productMapper.applyRequestToProduct(request, product, false);
