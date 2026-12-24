@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { notification } from 'antd';
 import './OrderPage.css';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { meBeSrc } from '../../service/meBeSrc';
+import { checkoutKey } from '../../service/checkoutKey';
 import { jwtDecode } from 'jwt-decode';
 import Loading from '../../components/loading/Loading';
 
@@ -23,6 +25,7 @@ export default function OrderPage() {
     const [cartItems, setCartItems] = useState([]);
     const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('COD');
     const [loading, setLoading] = useState(false); //LoadingIcon...
+    const submitting = useRef(false); // chặn bấm lần 2 trước khi màn hình kịp chuyển sang Loading
 
     useEffect(() => {
         const storedCartItems = JSON.parse(localStorage.getItem('cartItems')) || [];
@@ -55,13 +58,31 @@ export default function OrderPage() {
     //-----End-----//
 
 
+    /** Đặt hàng lỗi: cho khách biết lý do và bấm lại được (vẫn dùng khoá cũ nên không ra đơn thứ 2). */
+    const handleOrderError = (error, method) => {
+        console.error('Error creating order:', error);
+        if (error.response?.status === 409) {
+            // Server đã trả lời rõ (hết hàng, đơn trước đã ghi nhận...): lần đặt sau là một lần mới
+            checkoutKey.clear(method);
+        }
+        const body = error.response?.data;
+        notification.error({
+            message: 'Đặt hàng chưa thành công',
+            description: body?.data?.message || body?.message || 'Không kết nối được máy chủ, vui lòng thử lại.'
+        });
+        submitting.current = false;
+        setLoading(false);
+    };
+
     /**
      * handle submit function to handle form submit
      * @param {*} e 
      */
     const handleSubmit = (e) => {
-        setLoading(true);
         e.preventDefault();
+        if (submitting.current) return;
+        submitting.current = true;
+        setLoading(true);
         const newErrors = {};
         const isOnlyLetters = (name) => name.trim().length > 0 && /^[a-zA-ZàÀảẢãÃáÁạẠăĂằẰẳẲẵẴắẮặẶâÂầẦẩẨẫẪấẤậẬbBcCdDđĐeEèÈẻẺẽẼéÉẹẸêÊềỀểỂễỄếẾệỆfFgGhHiIìÌỉỈĩĨíÍịỊjJkKlKmMnNoOòÒỏỎõÕóÓọỌôÔồỒổỔỗỖốỐộỘơƠờỜởỞỡỠớỚợỢpPqQrRsStTuUùÙủỦũŨúÚụỤưƯừỪửỬữỮứỨựỰvVwWxXyYỳỲỷỶỹỸýÝỵỴzZ\s]+$/.test(name);
         const isValidEmail = (email) => email.trim().length > 0 && /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/.test(email);
@@ -91,6 +112,7 @@ export default function OrderPage() {
 
         if (Object.keys(newErrors).length > 0) {
             setErrors(newErrors);
+            submitting.current = false;
             setLoading(false);
         } else {
             const orderData = {
@@ -122,34 +144,29 @@ export default function OrderPage() {
 
             if (selectedPaymentMethod === 'COD') {
                 // Place order directly
-                console.log(orderData);
-                meBeSrc.createOrder(orderData)
+                meBeSrc.createOrder(orderData, checkoutKey.get('COD', orderData))
                     .then(response => {
-                        console.log('Order created successfully:', response.data);
+                        checkoutKey.clear('COD');
                         // Clear cartItems from state and localStorage
                         setCartItems([]);
                         localStorage.removeItem('cartItems');
                         navigate('/order-success');
                     })
-                    .catch(error => {
-                        console.error('Error creating order:', error);
-                        console.error('Error response data:', error.response.data);
-                    });
+                    .catch(error => handleOrderError(error, 'COD'));
             } else if (selectedPaymentMethod === 'VNPay') {
-
-                console.log('Order data:', orderData);
-                meBeSrc.createVNPay(orderData)
+                meBeSrc.createVNPay(orderData, checkoutKey.get('VNPay', orderData))
                     .then(response => {
+                        // BE bọc kết quả trong { status, message, data }
+                        const { url } = response.data.data ?? response.data;
+                        if (!url) throw new Error('Không nhận được link thanh toán');
+                        checkoutKey.clear('VNPay');
                         // Clear cartItems from state and localStorage
                         setCartItems([]);
                         localStorage.removeItem('cartItems');
                         // Redirect to VNPay sandbox for payment
-                        window.location.href = response.data.url;
+                        window.location.href = url;
                     })
-                    .catch(error => {
-                        console.error('Error creating order:', error);
-                        console.error('Error response data:', error.response.data);
-                    });
+                    .catch(error => handleOrderError(error, 'VNPay'));
             }
         }
     };

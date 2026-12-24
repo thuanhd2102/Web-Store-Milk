@@ -6,6 +6,7 @@ import com.n3.mebe.order.dto.request.OrderRequest;
 import com.n3.mebe.order.dto.request.OrderStatusRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.payment.dto.GatewayPayment;
+import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
@@ -21,6 +22,10 @@ public interface IOrderService {
      * @param gatewayPayment thanh toán online đã xác nhận; null nếu COD
      */
     Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, GatewayPayment gatewayPayment);
+
+    /** Như trên, ghi kèm khoá chống đặt trùng lên đơn. @param idempotency null nếu client không gửi khoá */
+    Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, GatewayPayment gatewayPayment,
+                     IdempotencyToken idempotency);
 
     OrderResponse updateOrder(int orId, OrderRequest orderRequest);
 

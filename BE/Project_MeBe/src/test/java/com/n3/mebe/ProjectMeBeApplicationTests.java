@@ -140,5 +140,43 @@ class ProjectMeBeApplicationTests {
     }
 
     @Autowired
+    private com.n3.mebe.order.service.impl.CodCheckoutService codCheckout;
+
+    /** Bấm đặt COD nhiều lần cùng lúc trên SQL Server thật (unique index có điều kiện của V6). */
+    @Test
+    void codDoubleClickInParallel_createsOneOrder_onSqlServer() throws Exception {
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT TOP 1 product_id, quantity FROM product WHERE quantity >= 2 AND price > 0 ORDER BY product_id");
+        int productId = ((Number) row.get("product_id")).intValue();
+        int quantity = ((Number) row.get("quantity")).intValue();
+        PlaceOrderRequest request = new PlaceOrderRequest();
+        request.setGuest(new OrderUserCreateRequest());
+        request.setShipAddress("1 Lê Lợi");
+        request.setItem(List.of(new OrderItemRequest(productId, 1)));
+
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        java.util.Set<String> codes = new java.util.HashSet<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<String>> futures = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return codCheckout.place(request, "it-checkout-key").getOrderCode();
+                }));
+            }
+            start.countDown();
+            for (var future : futures) codes.add(future.get(60, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(codes).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM [order] WHERE idempotency_key IS NOT NULL", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, productId))
+                .isEqualTo(quantity - 1);
+    }
+
+    @Autowired
     private IOrderPricingService pricingService;
 }

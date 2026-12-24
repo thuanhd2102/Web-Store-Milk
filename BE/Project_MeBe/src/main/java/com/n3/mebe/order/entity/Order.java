@@ -85,6 +85,13 @@ public class Order {
     @Column(name = "[version]")
     Long version;
 
+    /** Hash của Idempotency-Key client gửi lúc đặt hàng. Unique trong DB (V6); null nếu client không gửi. */
+    @Column(name = "idempotency_key")
+    String idempotencyKey;
+
+    @Column(name = "idempotency_fingerprint")
+    String idempotencyFingerprint;
+
     @OneToMany(mappedBy = "order" , cascade = CascadeType.ALL)
     List<OrderDetail> orderDetails;
 }

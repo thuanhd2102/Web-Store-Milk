@@ -88,6 +88,13 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## D6 — Chống bấm đặt hàng 2 lần — branch `feature/order-idempotency`
+
+- FE gửi header `Idempotency-Key` (`service/checkoutKey.js`), giữ nguyên khoá khi bấm lại hoặc tải lại trang. Client không gửi khoá vẫn đặt được như cũ (không chống trùng).
+- COD: `CodCheckoutService`; unique index `UX_order_idempotency_key` (V6) quyết định ai thắng khi 2 request tới cùng lúc, request thua rollback (không trừ kho 2 lần) và nhận lại đơn đã có.
+- VNPay: link đã tạo lưu Redis `vnpay:link:{hash}` 15 phút (bằng hạn của link); bấm lại nhận đúng link cũ.
+- Cùng khoá nhưng nội dung đơn khác → 409 (`IDEMPOTENCY_KEY_REUSED`). DB chỉ lưu SHA-256 của khoá, có gắn userId.
+
 ## A5 — VNPay an toàn — branch `fix/vnpay-security`
 
 - [x] Chữ ký: `VNPayService.verify` tính lại HMAC-SHA512 trên các tham số `vnp_*`, so sánh thời gian cố định, kiểm tra cả `vnp_TmnCode`. Sai thì không đọc tham số nào. "Đã trả tiền" = `vnp_ResponseCode` VÀ `vnp_TransactionStatus` đều `00`.

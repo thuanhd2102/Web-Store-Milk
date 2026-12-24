@@ -43,6 +43,8 @@ class VNPayCallbackWebTest {
     @Autowired MockMvc mvc;
 
     @MockBean VNPayCheckoutService checkout;
+    @MockBean com.n3.mebe.order.service.impl.CodCheckoutService codCheckout;
+    @MockBean com.n3.mebe.shared.idempotency.IdempotencyTokenFactory idempotency;
     @MockBean VNPayService vnPayService;
     @MockBean IOrderService orderService;
     @MockBean IOrderDetailsService orderDetailsService;
