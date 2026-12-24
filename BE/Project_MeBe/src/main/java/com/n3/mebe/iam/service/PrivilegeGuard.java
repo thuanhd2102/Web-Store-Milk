@@ -23,11 +23,13 @@ public class PrivilegeGuard {
 
     /** Người thao tác phải "phủ" được role: có mọi quyền của role (role super admin thì phải là super admin). */
     public void requireCovers(IamRole role) {
-        if (role.isSuperAdmin()) {
-            if (!actorIsSuperAdmin()) throw new AppException(ErrorCode.PERMISSION_ESCALATION);
-            return;
-        }
-        requireCoversCodes(role.getPermissions().stream().map(IamPermission::getCode).toList());
+        if (!covers(role)) throw new AppException(ErrorCode.PERMISSION_ESCALATION);
+    }
+
+    public boolean covers(IamRole role) {
+        if (actorIsSuperAdmin()) return true;
+        return !role.isSuperAdmin()
+                && role.getPermissions().stream().map(IamPermission::getCode).allMatch(CurrentUser::hasAuthority);
     }
 
     public void requireCoversCodes(Collection<String> codes) {

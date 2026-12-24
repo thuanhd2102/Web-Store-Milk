@@ -14,7 +14,6 @@ public class WishListUserResponse {
     private String lastName;
     private String username;
     private String email;
-    private String password;
     private Date birthOfDate;
     private String phoneNumber;
     private int point;

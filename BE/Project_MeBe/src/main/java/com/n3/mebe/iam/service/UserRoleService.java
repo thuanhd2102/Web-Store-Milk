@@ -69,6 +69,19 @@ public class UserRoleService {
         }
     }
 
+    /**
+     * Đổi email/mật khẩu của người khác là đăng nhập được thành họ, nên người thao tác phải có mọi quyền
+     * của họ. Role khách hàng (MEMBER) được bỏ qua để nhân viên vẫn hỗ trợ được khách.
+     */
+    @Transactional(readOnly = true)
+    public void requireCanChangeCredentials(int userId) {
+        if (CurrentUser.id().filter(id -> id == userId).isPresent()) return;
+        for (IamUserRole link : userRoleRepository.findByUserId(userId)) {
+            if (IamRole.MEMBER.equals(link.getRole().getCode())) continue;
+            if (!guard.covers(withPermissions(link.getRole()))) throw new AppException(ErrorCode.TARGET_HAS_MORE_ACCESS);
+        }
+    }
+
     /** API quản trị: thay toàn bộ role của user. */
     @Transactional
     public UserRolesResponse setRoles(int userId, Collection<Integer> roleIds) {

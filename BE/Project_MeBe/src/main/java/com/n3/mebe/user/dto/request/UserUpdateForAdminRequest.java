@@ -18,6 +18,7 @@ public class UserUpdateForAdminRequest {
     private String firstName;
     private String lastName;
     private String email;
+    /** Mật khẩu mới. Bỏ trống = giữ mật khẩu cũ. */
     private String password;
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
     private Date birthOfDate;

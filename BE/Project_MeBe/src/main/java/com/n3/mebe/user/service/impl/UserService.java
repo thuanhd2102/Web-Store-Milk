@@ -42,7 +42,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+
+import static org.springframework.util.StringUtils.hasText;
 
 @Service
 @RequiredArgsConstructor
@@ -310,6 +313,7 @@ public class UserService implements IUserService {
         boolean check = false;
 
         User user = getUserById(id);
+        requireCanChangeCredentials(user, request.getEmail(), null);
 
         user.setAvatar(request.getAvatar());
         user.setFirstName(request.getFirstName());
@@ -404,6 +408,7 @@ public class UserService implements IUserService {
 
         User user = getUserById(id);
         if(user != null){
+            requireCanChangeCredentials(user, request.getEmail(), request.getPassword());
             user.setFirstName(request.getFirstName());
             user.setLastName(request.getLastName());
             user.setEmail(request.getEmail());
@@ -411,7 +416,7 @@ public class UserService implements IUserService {
             user.setBirthOfDate(request.getBirthOfDate());
             user.setPhoneNumber(request.getPhoneNumber());
 
-            if(!request.getPassword().equals(user.getPassword())){
+            if (hasText(request.getPassword())) {
                 PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
                 user.setPassword(passwordEncoder.encode(request.getPassword()));
             }
@@ -482,6 +487,13 @@ public class UserService implements IUserService {
         publishAccessChanged(id, UserAccessChangedEvent.Change.DELETED, null);
         iUserRepository.deleteById(id);
     }// </editor-fold>
+
+    /** Có đổi email hoặc mật khẩu thì hỏi iam trước; không được phép thì listener ném lỗi. */
+    private void requireCanChangeCredentials(User user, String newEmail, String newPassword) {
+        if (hasText(newPassword) || !Objects.equals(newEmail, user.getEmail())) {
+            publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREDENTIALS_CHANGED, null);
+        }
+    }
 
     /** Báo cho module khác (iam) biết quyền của user có thể đã đổi. Listener chạy cùng transaction. */
     private void publishAccessChanged(int userId, UserAccessChangedEvent.Change change, UserRole legacyRole) {

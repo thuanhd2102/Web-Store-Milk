@@ -236,5 +236,41 @@ class ProjectMeBeApplicationTests {
     }
 
     @Autowired
+    private com.n3.mebe.user.service.IUserService userService;
+    @Autowired
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
+    /** API người dùng không lộ mật khẩu; người chỉ có quyền sửa user không chiếm được tài khoản super admin. */
+    @Test
+    void userPasswords_areNeitherReturnedNorTakenOver() throws Exception {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        assertThat(tx.<String>execute(s -> {
+            try {
+                return objectMapper.writeValueAsString(userService.getAllUser());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new IllegalStateException(e);
+            }
+        })).contains("username").doesNotContain("password").doesNotContain("$2a$");
+
+        int admin = jdbcTemplate.queryForObject("SELECT TOP 1 ur.user_id FROM iam_user_role ur "
+                + "JOIN iam_role r ON r.role_id = ur.role_id WHERE r.code = 'SUPER_ADMIN'", Integer.class);
+        Map<String, Object> before = jdbcTemplate.queryForMap("SELECT email, password FROM [user] WHERE user_id = ?", admin);
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new com.n3.mebe.shared.security.AuthenticatedUser(-1, "hr"), null,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("user:update:all")));
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+        try {
+            var request = new com.n3.mebe.user.dto.request.UserUpdateForAdminRequest();
+            request.setEmail((String) before.get("email"));
+            request.setPassword("chiem-tai-khoan");
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> userService.updateUserByIdForAdmin(admin, request))
+                    .hasMessage(com.n3.mebe.shared.exception.ErrorCode.TARGET_HAS_MORE_ACCESS.getMessage());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+        assertThat(jdbcTemplate.queryForMap("SELECT email, password FROM [user] WHERE user_id = ?", admin)).isEqualTo(before);
+    }
+
+    @Autowired
     private IOrderPricingService pricingService;
 }

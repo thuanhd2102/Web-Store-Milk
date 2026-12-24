@@ -175,6 +175,28 @@ class UserRoleServiceTest {
     }
 
     @Test
+    void changingCredentials_ofStrongerUser_isBlocked() {
+        loginAs(2, "user:update:all", "product:update");
+        when(userRoleRepository.findByUserId(1)).thenReturn(List.of(link(1, superAdmin)));
+        when(userRoleRepository.findByUserId(4)).thenReturn(List.of(link(4, staff)));
+
+        assertThatThrownBy(() -> service.requireCanChangeCredentials(1)).hasMessage(ErrorCode.TARGET_HAS_MORE_ACCESS.getMessage());
+        assertThatThrownBy(() -> service.requireCanChangeCredentials(4)).hasMessage(ErrorCode.TARGET_HAS_MORE_ACCESS.getMessage());
+    }
+
+    @Test
+    void changingCredentials_ofCustomerOrSelfOrWeakerUser_isAllowed() {
+        lenient().when(userRoleRepository.findByUserId(2)).thenReturn(List.of(link(2, superAdmin)));
+        when(userRoleRepository.findByUserId(4)).thenReturn(List.of(link(4, staff)));
+        when(userRoleRepository.findByUserId(5)).thenReturn(List.of(link(5, member)));
+        loginAs(2, "user:update:all", "product:update", "order:read:all");
+
+        service.requireCanChangeCredentials(2);
+        service.requireCanChangeCredentials(4);
+        service.requireCanChangeCredentials(5);
+    }
+
+    @Test
     void newUser_getsDefaultRoleFromLegacyColumn_withoutActorChecks() {
         // Đăng ký tài khoản: không có ai đăng nhập
         when(userRoleRepository.existsByIdUserId(9)).thenReturn(false);

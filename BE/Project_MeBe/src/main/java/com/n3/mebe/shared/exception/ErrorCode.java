@@ -62,6 +62,8 @@ public enum ErrorCode {
     PERMISSION_ESCALATION(1052, "Bạn không thể cấp, gỡ hoặc sửa quyền mà chính bạn không có", HttpStatus.FORBIDDEN),
     LAST_SUPER_ADMIN(1053, "Phải còn ít nhất một tài khoản Quản trị viên cao nhất đang hoạt động", HttpStatus.CONFLICT),
 
+    TARGET_HAS_MORE_ACCESS(1065, "Không thể đổi email hoặc mật khẩu của người có quyền cao hơn bạn", HttpStatus.FORBIDDEN),
+
     PAYMENT_AMOUNT_MISMATCH(1054, "Giá đơn hàng đã thay đổi so với số tiền đã thanh toán, cửa hàng sẽ liên hệ hoàn tiền", HttpStatus.CONFLICT),
 
 

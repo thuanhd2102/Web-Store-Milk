@@ -136,16 +136,6 @@ const PopupDetailUser = ({ show, handleClose, user_id, roles }) => {
                             />
                         </div>
 
-                        <div className="form-group password">
-                            <label htmlFor="password">Mật khẩu</label>
-                            <input
-                                type="password"
-                                id="password"
-                                value={user.password}
-                                readOnly
-                            />
-                        </div>
-
                         <div className="form-group birthOfDate">
                             <label htmlFor="birthOfDate">Ngày sinh</label>
                             <input

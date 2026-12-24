@@ -88,6 +88,12 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## Không lộ mật khẩu người dùng — branch `fix/user-password-leak`
+
+- Bỏ `password` (bcrypt) khỏi response của user, đơn hàng và wishlist. `ResponseSecretsTest` chặn thêm lại.
+- `PUT /user/update_admin`: bỏ trống mật khẩu = giữ nguyên. Form FE để trống ô mật khẩu.
+- Đổi email/mật khẩu người khác phải có mọi quyền của họ (`docs/IAM.md` mục 5). Trước đây ai có `user:update:all` cũng đặt lại được mật khẩu super admin.
+
 ## Trang admin phân quyền — branch `feature/iam-admin-ui`
 
 - FE: trang `/admin/role` (tạo/sửa/xoá vai trò, chọn quyền, nhật ký), gán vai trò ở `/admin/user`, menu và trang admin ẩn/hiện theo quyền. Cách mở rộng: `docs/IAM.md` mục 6.

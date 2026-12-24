@@ -5,6 +5,9 @@ import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.user.dto.request.UserCreateRequest;
+import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
+import com.n3.mebe.user.dto.request.UserUpdateRequest;
+import com.n3.mebe.user.event.UserAccessChangedEvent;
 import com.n3.mebe.user.entity.User;
 import com.n3.mebe.user.entity.UserStatus;
 import com.n3.mebe.user.repository.IUserRepository;
@@ -92,6 +95,52 @@ class UserServiceAccountTest {
                 .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_INCORRECT);
         verify(redis, never()).delete(any(String.class));
         verify(users, never()).save(any());
+    }
+
+    @Test
+    void adminUpdate_withoutPassword_keepsOldOne() {
+        User user = forgotUser();
+        user.setEmail("a@mail.com");
+        String hash = user.getPassword();
+
+        for (String blank : new String[]{null, "", "  "}) {
+            service.updateUserByIdForAdmin(7, adminUpdate("a@mail.com", blank));
+            assertThat(user.getPassword()).isEqualTo(hash);
+        }
+        verifyNoInteractions(events); // không đổi email/mật khẩu thì không cần hỏi iam
+    }
+
+    @Test
+    void adminUpdate_withPassword_encodesNewOne() {
+        User user = forgotUser();
+
+        service.updateUserByIdForAdmin(7, adminUpdate(null, "newPass1"));
+
+        assertThat(encoder.matches("newPass1", user.getPassword())).isTrue();
+    }
+
+    @Test
+    void changingEmailOrPassword_isRefusedWhenIamSaysNo() {
+        User user = forgotUser();
+        user.setEmail("a@mail.com");
+        String hash = user.getPassword();
+        doThrow(new AppException(ErrorCode.TARGET_HAS_MORE_ACCESS)).when(events).publishEvent(any(UserAccessChangedEvent.class));
+        UserUpdateRequest selfForm = new UserUpdateRequest();
+        selfForm.setEmail("hacker@mail.com");
+
+        assertThatThrownBy(() -> service.updateUserByIdForAdmin(7, adminUpdate("a@mail.com", "newPass1"))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateUserByIdForAdmin(7, adminUpdate("hacker@mail.com", null))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.updateUserById(7, selfForm)).isInstanceOf(AppException.class);
+        assertThat(user.getPassword()).isEqualTo(hash);
+        assertThat(user.getEmail()).isEqualTo("a@mail.com");
+        verify(users, never()).save(any());
+    }
+
+    private static UserUpdateForAdminRequest adminUpdate(String email, String password) {
+        UserUpdateForAdminRequest request = new UserUpdateForAdminRequest();
+        request.setEmail(email);
+        request.setPassword(password);
+        return request;
     }
 
     private User forgotUser() {

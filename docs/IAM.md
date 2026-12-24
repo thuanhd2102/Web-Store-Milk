@@ -55,6 +55,7 @@ Mã phản hồi:
 
 - Chỉ cấp, gỡ hoặc sửa được những quyền mà **chính mình đang có**. Không tạo được role có quyền mình không có, không sửa được role mạnh hơn mình, không gán được role đó cho ai.
 - Chỉ super admin mới gán hoặc sửa được role `SUPER_ADMIN`.
+- Đổi email hoặc mật khẩu của người khác thì phải có mọi quyền của người đó (trừ khách hàng `MEMBER`), nếu không trả về 403. Lý do: có email hoặc mật khẩu là đăng nhập được thành họ.
 - Luôn phải còn ít nhất 1 tài khoản super admin đang hoạt động (gỡ người cuối cùng trả về 409).
 - Role hệ thống không xoá được và không đổi mã được. Role đang gán cho người dùng thì phải gỡ khỏi người dùng trước khi xoá.
 - Mọi thay đổi đều ghi vào `iam_audit`: ai làm, làm gì, trước và sau.
