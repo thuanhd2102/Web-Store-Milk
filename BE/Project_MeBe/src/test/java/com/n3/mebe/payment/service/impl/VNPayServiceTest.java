@@ -1,6 +1,7 @@
 package com.n3.mebe.payment.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.n3.mebe.payment.dto.response.PaymentResponse;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.dto.PendingPayment;
@@ -59,6 +60,15 @@ class VNPayServiceTest {
     @AfterEach
     void tearDown() {
         RequestContextHolder.resetRequestAttributes();
+    }
+
+
+    /** FE đọc data.url để chuyển sang trang VNPay: đổi tên trường là không thanh toán được. */
+    @Test
+    void paymentResponse_keepsUrlFieldName() {
+        PaymentResponse response = new PaymentResponse();
+        response.setUrl("https://pay.test");
+        assertThat(new ObjectMapper().writeValueAsString(response)).contains("\"url\":\"https://pay.test\"");
     }
 
     @Test
@@ -131,7 +141,7 @@ class VNPayServiceTest {
         var response = service.createPaymentUrl(order, new BigDecimal("150000.00"), null);
 
         Map<String, String> params = new HashMap<>();
-        UriComponentsBuilder.fromUriString(response.getURL()).build().getQueryParams()
+        UriComponentsBuilder.fromUriString(response.getUrl()).build().getQueryParams()
                 .forEach((k, v) -> params.put(k, URLDecoder.decode(v.get(0), StandardCharsets.US_ASCII)));
         assertThat(params).containsEntry("vnp_Amount", "15000000").containsEntry("vnp_TxnRef", response.getPaymentID());
         String hash = params.remove("vnp_SecureHash");

@@ -1,6 +1,6 @@
 package com.n3.mebe.shared.idempotency;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.exception.AppException;
 import org.junit.jupiter.api.Test;
 

@@ -1,7 +1,7 @@
 package com.n3.mebe.shared.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.dto.ApiResponse;
 import com.n3.mebe.shared.dto.ResponseData;
 import org.springframework.core.MethodParameter;
@@ -89,7 +89,7 @@ public class GlobalResponseAdvice implements ResponseBodyAdvice<Object> {
         if (StringHttpMessageConverter.class.isAssignableFrom(selectedConverterType)) {
             try {
                 return objectMapper.writeValueAsString(wrapped);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new RuntimeException("Can not serialize response body", e);
             }
         }

@@ -1,6 +1,6 @@
 package com.n3.mebe.shared.enums;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.order.entity.OrderStatus;
 import com.n3.mebe.user.entity.UserStatus;
 import org.junit.jupiter.api.Test;

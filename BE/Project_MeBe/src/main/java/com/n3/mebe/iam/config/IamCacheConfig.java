@@ -1,14 +1,14 @@
 package com.n3.mebe.iam.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.iam.service.IamAuthorityService;
 import com.n3.mebe.shared.security.ResolvedAccess;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.cache.RedisCacheManagerBuilderCustomizer;
+import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
 
 import java.time.Duration;
@@ -24,7 +24,7 @@ public class IamCacheConfig {
     @Bean
     public RedisCacheManagerBuilderCustomizer iamCacheCustomizer(@Value("${iam.cache.ttl:PT10M}") Duration ttl,
                                                                  ObjectMapper objectMapper) {
-        var serializer = new Jackson2JsonRedisSerializer<>(objectMapper, ResolvedAccess.class);
+        var serializer = new JacksonJsonRedisSerializer<>(objectMapper, ResolvedAccess.class);
         return builder -> builder.withCacheConfiguration(IamAuthorityService.CACHE,
                 RedisCacheConfiguration.defaultCacheConfig()
                         .entryTtl(ttl)

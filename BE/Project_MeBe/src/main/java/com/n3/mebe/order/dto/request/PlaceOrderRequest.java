@@ -32,6 +32,5 @@ public class PlaceOrderRequest {
     private String note;
 
     @NotEmpty(message = "INVALID_ORDER_ITEM")
-    @Valid
-    private List<OrderItemRequest> item;
+    private List<@Valid OrderItemRequest> item;
 }

@@ -172,6 +172,14 @@ Gốc: `BE/Project_MeBe/src/main/java/com/n3/mebe/`. Mỗi module có `controlle
 
 Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong repo). Lưu ý: các module vẫn gọi trực tiếp class của nhau (vd. `order` → `UserService`, `ProductService`) — sẽ cắt phụ thuộc này ở Phase 3.
 
+## Spring Boot 4.2 (B1)
+
+- Đi qua 3.5.16 trước rồi lên 4.2.1, Java giữ 17. mssql-jdbc, Jackson do Spring Boot quản lý phiên bản.
+- **Jackson 3:** import `tools.jackson.*`, riêng annotation vẫn là `com.fasterxml.jackson.annotation`. Bật `spring.jackson.use-jackson2-defaults=true` vì FE có thể gửi `null`/chuỗi rỗng cho trường kiểu số.
+- **Tên trường:** đừng đặt field bắt đầu bằng 2 chữ hoa (`URL`). Jackson 2 trả `url`, Jackson 3 trả `URL`, FE sẽ không đọc được. `PaymentResponse.url` đã đổi và có test giữ tên.
+- Bỏ `RedisConfig` (không ai dùng) và dialect Thymeleaf Security (không template nào dùng).
+- Testcontainers 2: `testcontainers-mssqlserver`, class ở `org.testcontainers.mssqlserver`.
+
 ## Vấn đề phát hiện (để xử lý ở phase sau)
 
 - **Phase 2 / Security:**
