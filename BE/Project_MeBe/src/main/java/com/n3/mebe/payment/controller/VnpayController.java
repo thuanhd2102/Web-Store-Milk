@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.shared.idempotency.IdempotencyTokenFactory;
@@ -44,6 +45,7 @@ public class VnpayController {
 
 
     @PreAuthorize("#request.guest != null or @access.isSelf(#request.userId)")
+    @RateLimit(name = "checkout", max = 20)
     @PostMapping("/create")
     ResponseEntity<?> createPayment(
             @Valid @RequestBody PlaceOrderRequest request,

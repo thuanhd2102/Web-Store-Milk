@@ -19,6 +19,7 @@ import com.n3.mebe.user.dto.response.UserForTrackingResponse;
 import com.n3.mebe.notification.service.ISendMailService;
 
 import com.n3.mebe.auth.service.impl.OtpService;
+import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.user.service.IUserService;
 import jakarta.validation.Valid;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -49,6 +50,7 @@ public class UserController {
 
     //sign up user
     //Đăng ký thành công gửi Email thông báo
+    @RateLimit(name = "signup", max = 10, windowSeconds = 600)
     @PostMapping("/signup")
     public ResponseEntity<ResponseData> createUser(@RequestBody @Valid UserCreateRequest request) {
         boolean check = userService.createUser(request);
@@ -84,6 +86,7 @@ public class UserController {
         return ResponseEntity.status(responseData.getStatus()).body(responseData);
     }
 
+    @RateLimit(name = "otp-send", max = 5, windowSeconds = 600)
     @PostMapping("/send_otp_mail")
     public ResponseEntity<ResponseData> sendOtpEmailExist(@RequestParam String email) {
         boolean check = sendMailService.sendOtpCheckEmailExist(email);
@@ -101,6 +104,7 @@ public class UserController {
     }
 
     // API to check OTP
+    @RateLimit(name = "otp-check", max = 20)
     @PostMapping("/check_otp")
     public ResponseEntity<String> checkOtp(@RequestParam String email, @RequestParam String otp) {
         otpService.verify(email, otp);
@@ -108,6 +112,7 @@ public class UserController {
     }
 
     //Update guest to user
+    @RateLimit(name = "signup", max = 10, windowSeconds = 600)
     @PostMapping("/signup_guest")
     public ResponseEntity<ResponseData> updateGuestToUser(@RequestBody @Valid UserCreateRequest request) {
         boolean check = userService.updateGuestToUser(request);

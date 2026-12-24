@@ -51,7 +51,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 - [x] **A1. Đưa nghiệp vụ đặt hàng vào 1 use case có transaction.** Tạo `PlaceOrderService` (hoặc `OrderService.placeOrder`): kiểm tra kho, trừ kho, tạo đơn, tạo payment trong **một** `@Transactional`; controller chỉ gọi 1 hàm. Lỗi ở đâu thì rollback toàn bộ.
 - [x] **A2. Trừ kho nguyên tử.** `UPDATE product SET quantity = quantity - :q WHERE product_id = :id AND quantity >= :q` và kiểm tra số dòng bị ảnh hưởng. Thêm `@Version` cho `Product` và `Order` (migration `V3__add_version.sql`), map `OptimisticLockException` → HTTP 409.
 - [x] **A3. Server tự tính tiền.** Bỏ `totalAmount`, `price`, `paymentStatus` khỏi request; tính từ giá trong DB và voucher. Viết test cho voucher hết hạn, hết lượt, dưới mức tối thiểu.
-- [ ] **A4. Security thật.**
+- [ ] **A4. Security thật.** (đã xong phần OTP gắn email; còn refresh token, userId từ JWT)
   - Chuyển sang `spring-boot-starter-oauth2-resource-server` (`JwtDecoder`/`JwtEncoder` có sẵn) thay cho filter tự viết; JWT có `exp`, `roles`; thêm refresh token.
   - `permitAll` chỉ cho `GET` của catalog; tạo/sửa/xoá kiểm tra theo **permission**, không theo role: `@PreAuthorize("hasAuthority('product:create')")`. Lý do: để sau này admin tự cấu hình quyền trên giao diện, xem [mục 4](#4-phân-quyền-động-cấu-hình-trên-giao-diện-low-code).
   - Kiểm tra quyền sở hữu: user chỉ xem/huỷ đơn của chính mình (lấy `userId` từ token, không từ request).
@@ -90,7 +90,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 - [ ] **D1. ShedLock** cho các `@Scheduled` (dùng Redis hoặc bảng DB có sẵn) để mỗi job chỉ chạy 1 lần dù có nhiều instance.
 - [ ] **D2. Cache:** `@Cacheable` trên Redis cho danh mục, chi tiết sản phẩm; xoá cache khi admin sửa.
 - [ ] **D3. Tắt `open-in-view`** sau khi mọi DTO được map trong service (đã chuẩn bị ở Phase 1).
-- [ ] **D4. Rate limit:** đăng ký `RateLimitInterceptor` (đã viết, chưa bật) cho `/login`, `/forgot_password`, hoặc dùng Bucket4j.
+- [x] **D4. Rate limit:** gắn `@RateLimit` lên API cần giới hạn (`/login`, `/forgot_password`, OTP, đăng ký, đặt hàng).
 - [ ] **D5. Resilience4j** (timeout, retry, circuit breaker) cho Cloudinary, SMTP, VNPay.
 - [x] **D6. Idempotency-Key** cho `POST /order/create_cod` và `/api/payment/create`: bấm 2 lần chỉ tạo 1 đơn / 1 link VNPay.
 

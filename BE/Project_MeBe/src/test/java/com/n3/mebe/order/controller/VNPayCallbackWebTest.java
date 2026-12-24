@@ -54,6 +54,19 @@ class VNPayCallbackWebTest {
     @MockBean CustomUserDetailService userDetailService;
     @MockBean org.springframework.data.redis.core.StringRedisTemplate redis;
 
+    @org.junit.jupiter.api.BeforeEach
+    @SuppressWarnings("unchecked")
+    void redisForRateLimit() {
+        when(redis.opsForValue()).thenReturn(org.mockito.Mockito.mock(org.springframework.data.redis.core.ValueOperations.class));
+    }
+
+    @Test
+    void checkout_isRateLimited() throws Exception {
+        when(redis.opsForValue().increment(any())).thenReturn(21L);
+        mvc.perform(post("/order/create_cod").contentType(MediaType.APPLICATION_JSON).content(GUEST + ITEMS))
+                .andExpect(status().isTooManyRequests());
+    }
+
     @ParameterizedTest
     @CsvSource({"CONFIRMED,00", "NOT_PAID,00", "REFUND_REQUIRED,00", "ALREADY_CONFIRMED,02", "NOT_FOUND,01",
             "INVALID_AMOUNT,04", "INVALID_SIGNATURE,97"})

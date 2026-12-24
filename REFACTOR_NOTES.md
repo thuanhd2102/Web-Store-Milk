@@ -88,6 +88,12 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## D4 — Rate limit — branch `feature/rate-limit`
+
+- Gắn `@RateLimit(name, max, windowSeconds)` lên method controller là có giới hạn theo IP; quá thì 429 dạng JSON kèm `Retry-After`.
+- Hạn mức: login 10/phút; quên mật khẩu 5/10 phút; gửi OTP 5/10 phút; nhập OTP 20/phút; đăng ký 10/10 phút; đặt hàng (COD + VNPay) 20/phút.
+- Redis chết thì cho qua. Deploy sau nginx/proxy **phải** đặt `FORWARD_HEADERS_STRATEGY=native`, nếu không mọi khách bị tính chung một IP.
+
 ## A4 (một phần) — OTP gắn với email — branch `fix/otp-email-bound`
 
 - `OtpService`: khoá Redis theo email (`otp:code:{email}`), sống 5 phút, sai quá 5 lần thì phải xin mã mới, mỗi email xin 1 mã/phút. Trước đây khoá là chính mã OTP nên nhập trúng mã của bất kỳ ai cũng qua.

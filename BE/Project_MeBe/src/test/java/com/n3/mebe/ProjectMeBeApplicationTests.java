@@ -46,6 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(classes = ProjectMeBeApplication.class)
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 class ProjectMeBeApplicationTests {
 
     @Container
@@ -53,8 +54,65 @@ class ProjectMeBeApplicationTests {
     static MSSQLServerContainer<?> sqlServer =
             new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2019-latest").acceptLicense();
 
+    @Container
+    @ServiceConnection(name = "redis")
+    static org.testcontainers.containers.GenericContainer<?> redisServer =
+            new org.testcontainers.containers.GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired
+    private com.n3.mebe.auth.service.impl.OtpService otpService;
+
+    /** Khách vãng lai bấm thanh toán VNPay 2 lần, qua HTTP với Redis thật: cùng một link. */
+    @Test
+    void guestVnpayDoubleClick_getsSameLink() throws Exception {
+        int productId = jdbcTemplate.queryForObject(
+                "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY product_id", Integer.class);
+
+        String first = pay(productId, 1, 200);
+        assertThat(first).contains("vnp_SecureHash");
+        assertThat(pay(productId, 1, 200)).isEqualTo(first);
+        pay(productId, 2, 409);
+    }
+
+    private String pay(int productId, int quantity, int expectedStatus) throws Exception {
+        String body = """
+                {"guest":{"firstName":"A","lastName":"B","email":"a@b.vn","phoneNumber":"0900000000"},
+                 "shipAddress":"1 Lê Lợi","item":[{"productId":%d,"quantity":%d}]}""".formatted(productId, quantity);
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/payment/create")
+                        .header("Idempotency-Key", "it-vnpay-key").contentType("application/json").content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(expectedStatus))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void otp_onRealRedis_isSingleUse_andLocksAfterWrongGuesses() {
+        String otp = otpService.issue("it@mail.com");
+        otpService.verify("it@mail.com", otp);
+        otpService.requireVerified("it@mail.com");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> otpService.verify("it@mail.com", otp));
+
+        String locked = otpService.issue("it2@mail.com");
+        for (int i = 0; i < 5; i++) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> otpService.verify("it2@mail.com", "sai"));
+        }
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> otpService.verify("it2@mail.com", locked));
+    }
+
+    @Test
+    void login_isRateLimited_onRealRedis() throws Exception {
+        List<Integer> statuses = new ArrayList<>();
+        for (int i = 0; i < 21; i++) { // hạn mức 10/phút; 21 lần thì dù rơi vào lúc chuyển phút vẫn phải bị chặn
+            statuses.add(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login")
+                    .param("username", "khong-ton-tai").param("password", "x")).andReturn().getResponse().getStatus());
+        }
+        assertThat(statuses.get(0)).isEqualTo(200);
+        assertThat(statuses).contains(429);
+    }
 
     @Test
     void contextLoads_andFlywayCreatesSchemaWithSeedData() {

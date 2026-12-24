@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import com.n3.mebe.user.dto.request.GoogleUser;
 import com.n3.mebe.shared.dto.ResponseData;
 import com.n3.mebe.auth.service.ILoginService;
+import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.user.service.IUserService;
 
 import com.n3.mebe.auth.security.JwtUtilHelper;
@@ -34,6 +35,7 @@ public class LoginController {
     private final StringRedisTemplate stringRedisTemplate;
     private final IUserService userService;
 
+    @RateLimit(name = "login", max = 10)
     @PostMapping()
     ResponseEntity<?> signin(@RequestParam String username,
                              @RequestParam String password) {

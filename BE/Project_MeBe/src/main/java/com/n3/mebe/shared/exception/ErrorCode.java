@@ -75,6 +75,8 @@ public enum ErrorCode {
     OTP_RESEND_TOO_SOON(1060, "Mã vừa được gửi, vui lòng đợi 1 phút rồi thử lại", HttpStatus.TOO_MANY_REQUESTS),
     EMAIL_NOT_VERIFIED(1061, "Vui lòng xác minh email bằng mã OTP trước", HttpStatus.FORBIDDEN),
 
+    TOO_MANY_REQUESTS(1062, "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút", HttpStatus.TOO_MANY_REQUESTS),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

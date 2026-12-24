@@ -14,6 +14,7 @@ import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.service.IOrderDetailsService;
 import com.n3.mebe.order.service.IOrderService;
+import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.order.service.impl.CodCheckoutService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
 import com.n3.mebe.shared.exception.AppException;
@@ -86,6 +87,7 @@ public class OrderController {
 
     // Create order cod
     @PreAuthorize("#orderRequest.guest != null or @access.isSelf(#orderRequest.userId)")
+    @RateLimit(name = "checkout", max = 20)
     @PostMapping("/create_cod")
     public ResponseEntity<TransactionStatusDTO> createOrderByCOD(
             @Valid @RequestBody PlaceOrderRequest orderRequest,
