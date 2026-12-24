@@ -56,7 +56,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
   - `permitAll` chỉ cho `GET` của catalog; tạo/sửa/xoá kiểm tra theo **permission**, không theo role: `@PreAuthorize("hasAuthority('product:create')")`. Lý do: để sau này admin tự cấu hình quyền trên giao diện, xem [mục 4](#4-phân-quyền-động-cấu-hình-trên-giao-diện-low-code).
   - Kiểm tra quyền sở hữu: user chỉ xem/huỷ đơn của chính mình (lấy `userId` từ token, không từ request).
   - Sửa `/user/signup` bị chặn; OTP lưu theo key `otp:{email}` có TTL và giới hạn số lần thử.
-- [ ] **A5. VNPay:** kiểm tra `vnp_SecureHash`; xử lý IPN idempotent, tức là gọi lại nhiều lần vẫn không cộng/trừ 2 lần (lưu `transactionReference` unique).
+- [x] **A5. VNPay:** kiểm tra `vnp_SecureHash`; xử lý IPN idempotent, tức là gọi lại nhiều lần vẫn không cộng/trừ 2 lần (lưu `transactionReference` unique).
 - [ ] **A6. Validate:** `@Valid` + Bean Validation trên mọi request DTO; lỗi trả về theo chuẩn `ProblemDetail` (RFC 9457, Spring hỗ trợ sẵn).
 
 ### Giai đoạn B: Nền tảng hạ tầng (song song được với A)

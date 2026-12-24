@@ -51,12 +51,15 @@ public class CustomFilterSecurity {
             "/error"
     };
 
-    /** Chỉ GET là công khai (xem sản phẩm, danh mục, voucher). Tạo/sửa/xoá cần đăng nhập + quyền. */
+    /** Chỉ GET là công khai (xem sản phẩm, danh mục, voucher; VNPay gọi về). Tạo/sửa/xoá cần đăng nhập + quyền. */
     static final String[] PUBLIC_GET_ENDPOINTS = {
             "/category/**",
             "/sub_category/**",
             "/product/**",
-            "/voucher/**"
+            "/voucher/**",
+            // VNPay gọi về, không có JWT: xác thực bằng chữ ký vnp_SecureHash
+            "/order/create_vnpay",
+            "/api/payment/vnpay_ipn"
     };
 
     /** Đăng ký tài khoản: người chưa đăng nhập phải gọi được. /user/admin/signup KHÔNG nằm ở đây. */

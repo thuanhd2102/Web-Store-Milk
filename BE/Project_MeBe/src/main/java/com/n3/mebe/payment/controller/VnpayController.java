@@ -10,19 +10,22 @@ import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
+import com.n3.mebe.order.service.impl.VNPayCheckoutService;
+import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.service.impl.VNPayService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.UnsupportedEncodingException;
+import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
-;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/payment")
 @RequiredArgsConstructor
@@ -33,10 +36,12 @@ public class VnpayController {
 
     private final IOrderPricingService pricingService;
 
+    private final VNPayCheckoutService checkoutService;
+
 
     @PreAuthorize("#request.guest != null or @access.isSelf(#request.userId)")
     @PostMapping("/create")
-    ResponseEntity<?> createPayment(@Valid @RequestBody PlaceOrderRequest request) throws UnsupportedEncodingException, JsonProcessingException {
+    ResponseEntity<?> createPayment(@Valid @RequestBody PlaceOrderRequest request) throws JsonProcessingException {
         // Số tiền gửi sang VNPay do server tính từ giá trong DB + voucher (không dùng totalAmount của client).
         // Báo giá cũng kiểm tra sơ bộ tồn kho để khách không trả tiền cho món đã hết.
         Integer userId = request.getGuest() != null ? null : request.getUserId();
@@ -50,29 +55,38 @@ public class VnpayController {
     ResponseEntity<?> transaction(@RequestParam Map<String, String> params) {
 
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
-        Map<String, String> vnp_Params = new HashMap<>(params);
-
-        String vnp_SecureHash = vnp_Params.remove("vnp_SecureHash");
-
-        // Build hash data
-        String hashData = vnp_Params.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getKey() + "=" + entry.getValue())
-                .collect(Collectors.joining("&"));
-
-
-        String responseCode = vnp_Params.get("vnp_ResponseCode");
-        if ("00".equals(responseCode)) {
-                transactionStatusDTO.setStatus("Ok");
-                transactionStatusDTO.setMessage("Successfully");
-                transactionStatusDTO.setData(""); // Bạn có thể đặt dữ liệu cần thiết vào đây
-            } else {
-                transactionStatusDTO.setStatus("No");
-                transactionStatusDTO.setMessage("Failed");
-                transactionStatusDTO.setData(""); // Bạn có thể đặt dữ liệu cần thiết vào đây
-            }
-
-
+        boolean paid = paymentService.verify(params).map(VNPayCallback::paid).orElse(false);
+        transactionStatusDTO.setStatus(paid ? "Ok" : "No");
+        transactionStatusDTO.setMessage(paid ? "Successfully" : "Failed");
+        transactionStatusDTO.setData("");
         return ResponseEntity.status(HttpStatus.OK).body(transactionStatusDTO);
+    }
+
+    /**
+     * IPN: server VNPay gọi thẳng vào đây (công khai, xác thực bằng chữ ký), kể cả khi khách đóng trình duyệt giữa chừng.
+     * VNPay đòi đúng JSON {RspCode, Message} nên ghi thẳng response, không qua GlobalResponseAdvice.
+     * RspCode 00/02: đã ghi nhận, VNPay ngừng gọi. Mã khác: VNPay sẽ gọi lại.
+     */
+    @GetMapping("/vnpay_ipn")
+    void ipn(@RequestParam Map<String, String> params, HttpServletResponse response) throws IOException {
+        String code;
+        String message;
+        try {
+            switch (checkoutService.confirm(params).status()) {
+                // REFUND_REQUIRED: gọi lại cũng không khác, đã ghi log để hoàn tiền
+                case CONFIRMED, NOT_PAID, REFUND_REQUIRED -> { code = "00"; message = "Confirm Success"; }
+                case ALREADY_CONFIRMED -> { code = "02"; message = "Order already confirmed"; }
+                case NOT_FOUND -> { code = "01"; message = "Order not found"; }
+                case INVALID_AMOUNT -> { code = "04"; message = "Invalid amount"; }
+                case INVALID_SIGNATURE -> { code = "97"; message = "Invalid signature"; }
+                default -> { code = "99"; message = "Unknown error"; }
+            }
+        } catch (RuntimeException e) {
+            log.error("Lỗi xử lý IPN VNPay (txnRef={})", params.get("vnp_TxnRef"), e);
+            code = "99";
+            message = "Unknown error";
+        }
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.getWriter().write("{\"RspCode\":\"" + code + "\",\"Message\":\"" + message + "\"}");
     }
 }

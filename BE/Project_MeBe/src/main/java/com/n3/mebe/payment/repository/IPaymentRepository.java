@@ -9,4 +9,6 @@ public interface IPaymentRepository extends JpaRepository<Payment, Integer> {
 
     Payment findByOrderOrderId(int ordId);
 
+    boolean existsByGatewayTxnRef(String gatewayTxnRef);
+
 }

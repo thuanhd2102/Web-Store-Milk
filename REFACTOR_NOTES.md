@@ -69,7 +69,7 @@ Nhật ký refactor dự án Me&Be (BE: `BE/Project_MeBe`). Đọc file này đ�
 - [x] Sửa kèm: `OrderController.frontendUrl` thành field `@Value` (Lombok không copy `@Value` vào constructor trên máy có dấu cách trong đường dẫn → app không khởi động được). `/user/signup` + luồng OTP khách mở `permitAll`.
 - Tests: 53 unit test pass, gồm `StockConcurrencyTest` (50 người mua SP còn 10 → đúng 10 thành công), `VoucherServiceTest` (13), `OrderPricingServiceTest` (8). Đã chạy app thật trên SQL Server Docker: Flyway V1–V3 OK, đặt đơn COD đúng giá server, hết hàng thì rollback cả đơn.
 - Chạy local trên máy Windows này: SQL Server Docker `mebe-sqlserver` (1433), Redis riêng `mebe-redis` (6380, `.env` REDIS_PORT=6380). Cần VM option `-Djdk.net.unixdomain.tmpdir=C:/Users/Public/jtmp` (TEMP có dấu cách làm Tomcat lỗi "Unable to establish loopback connection"). Testcontainers cần `-Dapi.version=1.44` với Docker Engine 29.
-- Còn lại cho sprint sau: A5 kiểm tra chữ ký/số tiền VNPay (TODO trong `OrderController.create_vnpay`); A4 lấy userId từ JWT; hoàn tiền tay khi VNPay đã trả mà hết hàng; voucher seed FREESHIP "Fixed Amount" = 30 (có lẽ ý là 30.000đ); lỗi mail làm `/user/signup` trả 500 dù đã lưu user; FE gọi `PUT /user/signup_guest/{id}` nhưng BE là `POST /user/signup_guest`.
+- Còn lại cho sprint sau: ~~A5 VNPay~~ (xong, xem mục "A5" bên dưới); A4 lấy userId từ JWT; hoàn tiền tay khi VNPay đã trả mà hết hàng; voucher seed FREESHIP "Fixed Amount" = 30 (có lẽ ý là 30.000đ); lỗi mail làm `/user/signup` trả 500 dù đã lưu user; FE gọi `PUT /user/signup_guest/{id}` nhưng BE là `POST /user/signup_guest`.
 - Bản nâng cấp Boot 3.5.16 / Java 25 do tool VS Code appmod tạo đang nằm trong `git stash` ("appmod java-upgrade..."), chưa ráp.
 
 ## IAM — phân quyền động (plan mục 4: IAM1–IAM6) — branch `feature/iam` từ `refactor/sprint-1`
@@ -87,6 +87,18 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Sửa kèm: đăng nhập sai username trước đây NPE → 500, giờ trả "sai tên đăng nhập hoặc mật khẩu".
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
+
+## A5 — VNPay an toàn — branch `fix/vnpay-security`
+
+- [x] Chữ ký: `VNPayService.verify` tính lại HMAC-SHA512 trên các tham số `vnp_*`, so sánh thời gian cố định, kiểm tra cả `vnp_TmnCode`. Sai thì không đọc tham số nào. "Đã trả tiền" = `vnp_ResponseCode` VÀ `vnp_TransactionStatus` đều `00`.
+- [x] Chống tráo đơn: đơn chờ lưu Redis theo `vnp_TxnRef` (`vnpay:pending:{txnRef}`, 2 giờ). Bỏ `orderRequestId` trên URL vì tham số này không được ký (trả tiền đơn rẻ rồi đổi sang đơn đắt được).
+- [x] Số tiền: `vnp_Amount` phải bằng số tiền lúc tạo link; `placeOrder` tính lại tổng và so với số tiền đã trả (`PAYMENT_AMOUNT_MISMATCH`).
+- [x] Chống trùng: `V5__payment_gateway_txn_ref.sql` thêm `payment.gateway_txn_ref` + unique index có điều kiện. `transaction_reference` giờ lưu `vnp_TransactionNo` (mã của VNPay, dùng khi hoàn tiền).
+- [x] IPN mới: `GET /api/payment/vnpay_ipn`, trả `{RspCode, Message}` (00, 01, 02, 04, 97, 99). URL quay về và IPN dùng chung `VNPayCheckoutService.confirm`.
+- [x] `/order/create_vnpay` mở công khai (GET): VNPay chuyển trình duyệt về không có JWT nên trước đây luôn bị 401.
+- Khách đã trả tiền mà không tạo được đơn (hết hàng, đổi giá): log ERROR `CẦN HOÀN TIỀN VNPay` kèm mã giao dịch và số tiền, không tự tạo lại đơn. Chưa có màn hình/bảng theo dõi hoàn tiền.
+- Khi deploy: khai báo URL IPN trong trang quản trị merchant VNPay (phải là HTTPS công khai; localhost thì VNPay không gọi được, lúc đó chỉ có URL quay về).
+- Phát hiện, chưa sửa: khách vãng lai không đặt được hàng vì `/order/create_cod` và `/api/payment/create` bắt đăng nhập ở tầng URL, dù `@PreAuthorize` cho phép `guest`.
 
 ## Cấu trúc module (sau bước 0.M)
 
@@ -111,7 +123,7 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 - **Phase 2 / Security:**
   - ~~`CustomJwtFilter` set Authentication rỗng; JWT không có `exp`~~ → đã sửa ở IAM (xem trên).
   - ~~`/user/signup` bị chặn~~ → đã sửa (permit POST signup, signup_guest, send_otp_mail, check_otp).
-  - `VNPayService.handleVNPayResponse` KHÔNG kiểm tra chữ ký `vnp_SecureHash` → giả mạo được kết quả thanh toán.
+  - ~~`VNPayService` không kiểm tra chữ ký `vnp_SecureHash`~~ → đã sửa ở A5.
   - ~~Giá/tổng tiền đơn hàng lấy từ client~~ → Sprint 1: server tự tính.
   - OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.
   - `@CrossOrigin("*")` ở mọi controller.

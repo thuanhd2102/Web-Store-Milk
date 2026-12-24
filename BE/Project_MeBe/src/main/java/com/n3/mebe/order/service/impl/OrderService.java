@@ -37,6 +37,7 @@ import com.n3.mebe.order.service.IOrderPricingService.OrderQuote;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
 import com.n3.mebe.order.service.IOrderService;
+import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.service.IPaymentService;
 import com.n3.mebe.catalog.service.IProductService;
 import com.n3.mebe.user.service.IUserService;
@@ -159,9 +160,12 @@ public class OrderService implements IOrderService {
      */
     @Override
     @Transactional
-    public Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, String transactionReference) {
+    public Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, GatewayPayment gatewayPayment) {
         if (paymentMethod == null) {
             throw new IllegalArgumentException("paymentMethod is required");
+        }
+        if (paymentMethod.isOnline() != (gatewayPayment != null)) {
+            throw new IllegalArgumentException("gatewayPayment is required for online payment only");
         }
         Map<Integer, Integer> quantities = pricingService.normalizeItems(request.getItem());
 
@@ -174,6 +178,11 @@ public class OrderService implements IOrderService {
                 ? voucherService.applyForOrder(request.getVoucherId(), cart.subtotal(), buyerId)
                 : null;
         OrderQuote quote = OrderPricingService.toQuote(cart, voucher);
+
+        // Giá hoặc voucher có thể đổi trong lúc khách đang thanh toán: không ghi "đã thanh toán" cho đơn trả thiếu/thừa
+        if (gatewayPayment != null && quote.total().compareTo(gatewayPayment.amount()) != 0) {
+            throw new AppException(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
+        }
 
         boolean cod = paymentMethod == PaymentMethod.COD;
         order.setStatus(cod ? OrderStatus.PENDING_CONFIRMATION : OrderStatus.PROCESSING);
@@ -202,7 +211,7 @@ public class OrderService implements IOrderService {
         orderDetailsRepository.saveAll(details);
         order.setOrderDetails(details);
 
-        paymentService.savePayment(order, transactionReference);
+        paymentService.savePayment(order, gatewayPayment);
         eventPublisher.publishEvent(new OrderPlacedEvent(order.getOrderId()));
         return order;
     }

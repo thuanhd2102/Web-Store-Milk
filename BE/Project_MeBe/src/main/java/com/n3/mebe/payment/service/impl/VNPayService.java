@@ -1,160 +1,165 @@
 package com.n3.mebe.payment.service.impl;
 
-import java.math.BigDecimal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.n3.mebe.payment.config.VNPayProperties;
-import com.n3.mebe.payment.util.VNPayUtils;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
-import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.config.VNPayProperties;
+import com.n3.mebe.payment.dto.PendingPayment;
+import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
-import org.springframework.transaction.annotation.Transactional;
+import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.util.VNPayUtils;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.io.UnsupportedEncodingException;
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
+/** Giao tiếp với VNPay: tạo link thanh toán, kiểm tra chữ ký dữ liệu trả về, giữ đơn đang chờ thanh toán. */
 @Service
 @RequiredArgsConstructor
 public class VNPayService {
+
+    private static final String PENDING_KEY = "vnpay:pending:";
+    private static final String SUCCESS_CODE = "00";
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter VNP_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final Duration LINK_TTL = Duration.ofMinutes(15);
+    /** Lâu hơn hạn của link: khách có thể trả tiền ở phút cuối, và VNPay gọi lại IPN nhiều lần. */
+    private static final Duration PENDING_TTL = Duration.ofHours(2);
 
     private final StringRedisTemplate redisTemplate;
 
     private final VNPayProperties vnPayProperties;
 
+    private final ObjectMapper objectMapper;
 
-    // <editor-fold default state="collapsed" desc="createPaymentUrl">
-    @Transactional
-    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount) throws UnsupportedEncodingException, JsonProcessingException {
+    /** @param totalAmount do server tính (IOrderPricingService), không lấy từ client */
+    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount) throws JsonProcessingException {
+        ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
+        // Có ngày giờ để không bao giờ trùng mã của giao dịch cũ (mã này unique trong DB)
+        String txnRef = now.format(VNP_DATE) + VNPayUtils.getRandomNumber(8);
 
-        String orderType = PaymentMethod.VNPAY.getLabel();
-        // totalAmount do server tính (IOrderPricingService), không lấy từ client
-        long amount = totalAmount.multiply(BigDecimal.valueOf(100)).longValueExact(); // Định dạng của VNPay 100L = 10000
-        String bankCode = "NCB";
+        Map<String, String> params = new TreeMap<>();
+        params.put("vnp_Version", vnPayProperties.version());
+        params.put("vnp_Command", vnPayProperties.command());
+        params.put("vnp_TmnCode", vnPayProperties.tmnCode());
+        params.put("vnp_Amount", String.valueOf(toVnpAmount(totalAmount)));
+        params.put("vnp_CurrCode", "VND");
+        params.put("vnp_BankCode", "NCB");
+        params.put("vnp_TxnRef", txnRef);
+        params.put("vnp_OrderInfo", "Thanh toan don hang:" + txnRef);
+        params.put("vnp_OrderType", PaymentMethod.VNPAY.getLabel());
+        params.put("vnp_Locale", "vn");
+        params.put("vnp_ReturnUrl", vnPayProperties.returnUrl());
+        params.put("vnp_IpAddr", VNPayUtils.getIpAddress());
+        params.put("vnp_CreateDate", now.format(VNP_DATE));
+        params.put("vnp_ExpireDate", now.plus(LINK_TTL).format(VNP_DATE));
 
-        String vnp_TxnRef = VNPayUtils.getRandomNumber(8);
-        String vnp_IpAddr = VNPayUtils.getIpAddress();
+        savePending(txnRef, new PendingPayment(orderRequest, totalAmount, null));
 
-        String vnp_TmnCode = vnPayProperties.tmnCode();
+        String query = canonicalQuery(params);
+        PaymentResponse response = new PaymentResponse();
+        response.setStatus("OK");
+        response.setMessage("Successfully created payment");
+        response.setURL(vnPayProperties.payUrl() + "?" + query + "&vnp_SecureHash=" + sign(query));
+        response.setPaymentID(txnRef);
+        return response;
+    }
 
-        Map<String, String> vnp_Params = new HashMap<>();
-        vnp_Params.put("vnp_Version", vnPayProperties.version());
-        vnp_Params.put("vnp_Command", vnPayProperties.command());
-        vnp_Params.put("vnp_TmnCode", vnp_TmnCode);
-        vnp_Params.put("vnp_Amount", String.valueOf(amount));
-        vnp_Params.put("vnp_CurrCode", "VND");
-
-        if (bankCode != null && !bankCode.isEmpty()) {
-            vnp_Params.put("vnp_BankCode", bankCode);
+    /**
+     * Kiểm tra chữ ký rồi mới đọc nội dung. Rỗng nếu chữ ký sai/thiếu, sai mã website hoặc thiếu dữ liệu:
+     * khi đó KHÔNG được tin bất kỳ tham số nào trong request.
+     */
+    public Optional<VNPayCallback> verify(Map<String, String> requestParams) {
+        String received = requestParams.get("vnp_SecureHash");
+        if (received == null || received.isBlank()) {
+            return Optional.empty();
         }
-        vnp_Params.put("vnp_TxnRef", vnp_TxnRef);
-        vnp_Params.put("vnp_OrderInfo", "Thanh toan don hang:" + vnp_TxnRef);
-        vnp_Params.put("vnp_OrderType", orderType);
-
-        vnp_Params.put("vnp_Locale", "vn");
-
-
-        // Lưu OrderRequest vào Redis
-        String orderRequestId = UUID.randomUUID().toString();
-        String orderRequestKey = "orderRequest:" + orderRequestId;
-        ObjectMapper objectMapper = new ObjectMapper();
-        redisTemplate.opsForValue().set(orderRequestKey, objectMapper.writeValueAsString(orderRequest), 15, TimeUnit.MINUTES);
-
-        // thêm orderId vào link return để lấy ra bẳng redis
-        vnp_Params.put("vnp_ReturnUrl", vnPayProperties.returnUrl() + "?orderRequestId=" + URLEncoder.encode(orderRequestId, StandardCharsets.UTF_8));
-        vnp_Params.put("vnp_IpAddr", vnp_IpAddr);
-
-        // Đặt múi giờ TP. Hồ Chí Minh
-        ZoneId hcmZone = ZoneId.of("Asia/Ho_Chi_Minh");
-        ZonedDateTime now = ZonedDateTime.now(hcmZone);
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-        String vnp_CreateDate = now.format(formatter);
-        vnp_Params.put("vnp_CreateDate", vnp_CreateDate);
-
-        ZonedDateTime expireTime = now.plusMinutes(15);
-        String vnp_ExpireDate = expireTime.format(formatter);
-        vnp_Params.put("vnp_ExpireDate", vnp_ExpireDate);
-
-        List fieldNames = new ArrayList(vnp_Params.keySet());
-        Collections.sort(fieldNames);
-        StringBuilder hashData = new StringBuilder();
-        StringBuilder query = new StringBuilder();
-        Iterator itr = fieldNames.iterator();
-        while (itr.hasNext()) {
-            String fieldName = (String) itr.next();
-            String fieldValue = (String) vnp_Params.get(fieldName);
-            if ((fieldValue != null) && (fieldValue.length() > 0)) {
-                //Build hash data
-                hashData.append(fieldName);
-                hashData.append('=');
-                hashData.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
-                //Build query
-                query.append(URLEncoder.encode(fieldName, StandardCharsets.US_ASCII));
-                query.append('=');
-                query.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
-                if (itr.hasNext()) {
-                    query.append('&');
-                    hashData.append('&');
-                }
+        // VNPay chỉ ký các tham số vnp_*; tham số khác trên URL không được bảo vệ nên không bao giờ dùng tới
+        Map<String, String> signed = new TreeMap<>();
+        requestParams.forEach((name, value) -> {
+            if (name.startsWith("vnp_") && !name.equals("vnp_SecureHash") && !name.equals("vnp_SecureHashType")
+                    && value != null && !value.isEmpty()) {
+                signed.put(name, value);
             }
-        }
-        String queryUrl = query.toString();
-        String vnp_SecureHash = VNPayUtils.hmacSHA512(vnPayProperties.secretKey(), hashData.toString());
-        queryUrl += "&vnp_SecureHash=" + vnp_SecureHash;
-
-
-
-
-//        queryUrl += "&orderRequestId=" + URLEncoder.encode(orderRequestId, StandardCharsets.UTF_8);
-
-
-        // Thay vì thêm orderRequestId vào URL, chúng ta sẽ trả về nó trong response
-        PaymentResponse paymentResponse = new PaymentResponse();
-        paymentResponse.setStatus("OK");
-        paymentResponse.setMessage("Successfully created payment");
-        paymentResponse.setURL(vnPayProperties.payUrl() + "?" + queryUrl);
-        paymentResponse.setPaymentID(vnp_TxnRef); // Set Payment ID
-        paymentResponse.setOrderRequestId(orderRequestId); // Set Payment ID
-
-        // Lưu thông tin thanh toán vào Redis
-        String paymentKey = "payment:" + paymentResponse.getPaymentID();
-        redisTemplate.opsForValue().set(paymentKey, "Pending", 15, TimeUnit.MINUTES);
-
-
-        return  paymentResponse;
-    }// </editor-fold>
-
-
-    public boolean handleVNPayResponse(Map<String, String> vnp_Params) {
-        String vnp_SecureHash = vnp_Params.remove("vnp_SecureHash");
-        StringBuilder hashData = new StringBuilder();
-        vnp_Params.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-            hashData.append(entry.getKey()).append('=').append(entry.getValue()).append('&');
         });
-        if (hashData.length() > 0) {
-            hashData.setLength(hashData.length() - 1);
+        // MessageDigest.isEqual: so sánh thời gian cố định, không lộ dần chữ ký đúng qua thời gian phản hồi
+        String expected = sign(canonicalQuery(signed));
+        if (expected.isEmpty() || !MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.US_ASCII),
+                received.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8))) {
+            return Optional.empty();
         }
 
+        String txnRef = signed.get("vnp_TxnRef");
+        if (txnRef == null || !vnPayProperties.tmnCode().equals(signed.get("vnp_TmnCode"))) {
+            return Optional.empty();
+        }
+        BigDecimal amount;
+        try {
+            amount = new BigDecimal(signed.getOrDefault("vnp_Amount", "")).movePointLeft(2);
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+        String responseCode = signed.get("vnp_ResponseCode");
+        boolean paid = SUCCESS_CODE.equals(responseCode) && SUCCESS_CODE.equals(signed.get("vnp_TransactionStatus"));
+        return Optional.of(new VNPayCallback(txnRef, signed.get("vnp_TransactionNo"), amount, paid, responseCode));
+    }
 
-        String responseCode = vnp_Params.get("vnp_ResponseCode");
-        if("00".equals(responseCode)){
-            return true; // Thanh toán thành công nếu responseCode là "00"
-        } else {
-            return false; // Xử lý logic khi thanh toán thất bại
+    public Optional<PendingPayment> findPending(String txnRef) {
+        String json = redisTemplate.opsForValue().get(PENDING_KEY + txnRef);
+        if (json == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(objectMapper.readValue(json, PendingPayment.class));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không đọc được đơn chờ thanh toán " + txnRef, e);
         }
     }
 
+    public void markFailed(String txnRef, PendingPayment pending, String reason) {
+        try {
+            savePending(txnRef, pending.failed(reason));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không lưu được trạng thái thanh toán " + txnRef, e);
+        }
+    }
 
+    public void removePending(String txnRef) {
+        redisTemplate.delete(PENDING_KEY + txnRef);
+    }
 
+    private void savePending(String txnRef, PendingPayment pending) throws JsonProcessingException {
+        redisTemplate.opsForValue().set(PENDING_KEY + txnRef, objectMapper.writeValueAsString(pending), PENDING_TTL);
+    }
 
+    private String sign(String data) {
+        return VNPayUtils.hmacSHA512(vnPayProperties.secretKey(), data);
+    }
 
+    /** Tham số sắp theo tên, giá trị URL-encode: vừa là query string, vừa là dữ liệu để ký (chuẩn VNPay 2.1.0). */
+    private static String canonicalQuery(Map<String, String> sortedParams) {
+        return sortedParams.entrySet().stream()
+                .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.US_ASCII))
+                .collect(Collectors.joining("&"));
+    }
+
+    /** VNPay nhận số tiền nhân 100: 10.000đ -> 1000000. */
+    private static long toVnpAmount(BigDecimal amount) {
+        return amount.movePointRight(2).longValueExact();
+    }
 }

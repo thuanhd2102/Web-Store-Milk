@@ -16,6 +16,7 @@ import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
 import com.n3.mebe.payment.entity.Payment;
+import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.entity.PaymentStatus;
 import com.n3.mebe.payment.repository.IPaymentRepository;
@@ -133,14 +134,35 @@ class OrderServiceTest {
         when(voucherService.applyForOrder(7, new BigDecimal("300000"), 5))
                 .thenReturn(new VoucherDiscount(voucher, new BigDecimal("30000")));
 
-        Order order = orderService.placeOrder(request, PaymentMethod.VNPAY, "TXN-1");
+        GatewayPayment paid = new GatewayPayment("REF-1", "TXN-1", new BigDecimal("270000"));
+        Order order = orderService.placeOrder(request, PaymentMethod.VNPAY, paid);
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo("270000");
         assertThat(order.getVoucher()).isSameAs(voucher);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(order.getUser()).isSameAs(user);
-        verify(paymentService).savePayment(order, "TXN-1");
+        verify(paymentService).savePayment(order, paid);
+    }
+
+    @Test
+    void placeOrder_vnpayPaidAmountDiffersFromTotal_createsNothing() {
+        PlaceOrderRequest request = guestRequest();
+        givenCart(request, line(10, "100000", null, 3));
+        GatewayPayment paid = new GatewayPayment("REF-1", "TXN-1", new BigDecimal("10000"));
+
+        assertThatThrownBy(() -> orderService.placeOrder(request, PaymentMethod.VNPAY, paid))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
+        verify(orderRepository, never()).save(any());
+        verify(paymentService, never()).savePayment(any(), any());
+    }
+
+    @Test
+    void placeOrder_vnpayWithoutConfirmedPayment_isRejected() {
+        assertThatThrownBy(() -> orderService.placeOrder(guestRequest(), PaymentMethod.VNPAY, null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---------- cancelOrder ----------

@@ -4,8 +4,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
@@ -17,13 +15,12 @@ import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.order.service.IOrderDetailsService;
 import com.n3.mebe.order.service.IOrderService;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.order.service.impl.VNPayCheckoutService;
 import com.n3.mebe.shared.exception.AppException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -44,11 +41,7 @@ public class OrderController {
 
     private final IOrderDetailsService orderDetailsService;
 
-    private final VNPayService vnPayService;
-
-    private final StringRedisTemplate stringRedisTemplate;
-
-    private final ObjectMapper objectMapper;
+    private final VNPayCheckoutService vnPayCheckoutService;
 
     // Không để final: lombok.copyableAnnotations không phải lúc nào cũng chép @Value sang constructor
     // (vd. đường dẫn project có dấu cách trên Windows) -> app không khởi động được
@@ -64,64 +57,29 @@ public class OrderController {
 
 
 
-    // Create order vnpay
+    // VNPay chuyển trình duyệt của khách về đây sau khi thanh toán. Công khai (không có JWT), tin cậy nhờ chữ ký VNPay.
     @GetMapping("/create_vnpay")
     public void createOrderByVNPay(
             @RequestParam Map<String, String> vnp_Params,
-            @RequestParam("orderRequestId") String orderRequestId,
             HttpServletResponse response) throws IOException {
 
-        // Lấy PlaceOrderRequest đã lưu lúc tạo link thanh toán
-        String orderRequestKey = "orderRequest:" + orderRequestId;
-        String orderRequestJson = stringRedisTemplate.opsForValue().get(orderRequestKey);
-        if (orderRequestJson == null) {
-            response.sendRedirect(frontendUrl + "/order-error?message=Order request not found or expired");
-            return;
-        }
-
-        PlaceOrderRequest orderRequest;
+        VNPayCheckoutService.Result result;
         try {
-            orderRequest = objectMapper.readValue(orderRequestJson, PlaceOrderRequest.class);
-        } catch (JsonProcessingException e) {
-            response.sendRedirect(frontendUrl + "/order-error?message=Failed to parse order request");
+            result = vnPayCheckoutService.confirm(vnp_Params);
+        } catch (RuntimeException e) {
+            // Trình duyệt đang chờ ở đây nên luôn phải chuyển về FE; IPN sẽ thử tạo đơn lại
+            log.error("Không xử lý được kết quả VNPay (txnRef={})", vnp_Params.get("vnp_TxnRef"), e);
+            redirectToError(response, "Payment is being processed");
             return;
         }
-
-        String paymentId = vnp_Params.get("vnp_TxnRef");
-        String transactionReference = vnp_Params.get("vnp_OrderInfo");
-        if (paymentId == null) {
-            response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found");
-            return;
+        switch (result.status()) {
+            case CONFIRMED, ALREADY_CONFIRMED -> response.sendRedirect(frontendUrl + "/order-success");
+            default -> redirectToError(response, result.message());
         }
+    }
 
-        // Lấy và xoá khoá thanh toán trong 1 lệnh (GETDEL): VNPay/trình duyệt gọi lại URL này 2 lần
-        // thì lần sau không tìm thấy khoá, nên không tạo 2 đơn cho 1 lần thanh toán.
-        String paymentKey = "payment:" + paymentId;
-        String paymentStatus = stringRedisTemplate.opsForValue().getAndDelete(paymentKey);
-        if (paymentStatus == null) {
-            response.sendRedirect(frontendUrl + "/order-error?message=Payment information not found or expired");
-            return;
-        }
-
-        // TODO(A5): kiểm tra chữ ký vnp_SecureHash và số tiền vnp_Amount trước khi tin kết quả này
-        boolean paymentSuccess = vnPayService.handleVNPayResponse(vnp_Params);
-        if (!paymentSuccess) {
-            response.sendRedirect(frontendUrl + "/order-error?message=Payment failed");
-            return;
-        }
-
-        try {
-            // Kiểm tra kho, tính tiền, trừ kho, tạo đơn: 1 transaction, lỗi thì rollback hết
-            orderService.placeOrder(orderRequest, PaymentMethod.VNPAY, transactionReference);
-            stringRedisTemplate.delete(orderRequestKey);
-            response.sendRedirect(frontendUrl + "/order-success");
-        } catch (AppException e) {
-            // Khách đã trả tiền nhưng không tạo được đơn (vd. vừa hết hàng): cần hoàn tiền thủ công
-            log.error("VNPay đã thanh toán (txnRef={}, ref={}) nhưng không tạo được đơn: {}",
-                    paymentId, transactionReference, e.getErrorCode());
-            response.sendRedirect(frontendUrl + "/order-error?message="
-                    + URLEncoder.encode(e.getErrorCode().getMessage(), StandardCharsets.UTF_8));
-        }
+    private void redirectToError(HttpServletResponse response, String message) throws IOException {
+        response.sendRedirect(frontendUrl + "/order-error?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8));
     }
 
 
