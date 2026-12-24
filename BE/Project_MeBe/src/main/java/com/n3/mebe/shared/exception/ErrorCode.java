@@ -68,6 +68,8 @@ public enum ErrorCode {
     IDEMPOTENCY_KEY_INVALID(1055, "Idempotency-Key không hợp lệ (8-100 ký tự chữ, số, gạch ngang, gạch dưới)"),
     IDEMPOTENCY_KEY_REUSED(1056, "Đơn hàng trước đó đã được ghi nhận, vui lòng kiểm tra email trước khi đặt lại", HttpStatus.CONFLICT),
 
+    INVALID_GUEST_INFO(1057, "Vui lòng nhập họ tên, email và số điện thoại hợp lệ"),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

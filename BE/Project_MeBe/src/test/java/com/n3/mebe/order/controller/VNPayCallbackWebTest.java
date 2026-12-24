@@ -16,6 +16,7 @@ import com.n3.mebe.shared.security.AuthorityResolver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -86,7 +87,31 @@ class VNPayCallbackWebTest {
     void otherOrderAndPaymentEndpoints_stillNeedLogin() throws Exception {
         mvc.perform(get("/order/list")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/payment/payment_info")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/payment/create").contentType(MediaType.APPLICATION_JSON).content("{}"))
+    }
+
+    private static final String ITEMS = "\"shipAddress\":\"1 Lê Lợi\",\"voucherId\":null,\"item\":[{\"productId\":1,\"quantity\":1}]}";
+    private static final String GUEST = "{\"userId\":null,\"guest\":{\"firstName\":\"A\",\"lastName\":\"B\",\"email\":\"a@b.vn\",\"phoneNumber\":\"0900000000\"},";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/order/create_cod", "/api/payment/create"})
+    void guestCanCheckout_withoutLogin(String url) throws Exception {
+        when(codCheckout.place(any(), any())).thenReturn(new com.n3.mebe.order.entity.Order());
+        when(pricingService.quote(any(), any())).thenReturn(new IOrderPricingService.OrderQuote(null, null, null, null));
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(GUEST + ITEMS)).andExpect(status().isOk());
+    }
+
+    /** Không đăng nhập mà đặt đơn dưới tên member (userId của người khác). */
+    @ParameterizedTest
+    @ValueSource(strings = {"/order/create_cod", "/api/payment/create"})
+    void memberOrder_needsLogin(String url) throws Exception {
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("{\"userId\":5," + ITEMS))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/order/create_cod", "/api/payment/create"})
+    void guestWithoutContact_isRejected(String url) throws Exception {
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("{\"guest\":{}," + ITEMS))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -88,6 +88,11 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## Khách vãng lai đặt hàng — branch `fix/guest-checkout`
+
+- `POST /order/create_cod` và `/api/payment/create` bị chặn 401 ở tầng URL dù `@PreAuthorize` cho phép guest → đã mở. Chưa đăng nhập mà gửi `userId` vẫn 401.
+- Đơn vãng lai bắt buộc họ tên, email, số điện thoại 10–11 số (`INVALID_GUEST_INFO`).
+
 ## D6 — Chống bấm đặt hàng 2 lần — branch `feature/order-idempotency`
 
 - FE gửi header `Idempotency-Key` (`service/checkoutKey.js`), giữ nguyên khoá khi bấm lại hoặc tải lại trang. Client không gửi khoá vẫn đặt được như cũ (không chống trùng).

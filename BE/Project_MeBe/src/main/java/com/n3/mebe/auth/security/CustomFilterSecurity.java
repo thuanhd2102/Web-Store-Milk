@@ -62,12 +62,17 @@ public class CustomFilterSecurity {
             "/api/payment/vnpay_ipn"
     };
 
-    /** Đăng ký tài khoản: người chưa đăng nhập phải gọi được. /user/admin/signup KHÔNG nằm ở đây. */
+    /**
+     * Đăng ký tài khoản và đặt hàng: người chưa đăng nhập phải gọi được. /user/admin/signup KHÔNG nằm ở đây.
+     * Hai API đặt hàng vẫn có @PreAuthorize: chưa đăng nhập chỉ đặt được đơn vãng lai (guest != null).
+     */
     static final String[] PUBLIC_POST_ENDPOINTS = {
             "/user/signup",
             "/user/signup_guest",
             "/user/send_otp_mail",
-            "/user/check_otp"
+            "/user/check_otp",
+            "/order/create_cod",
+            "/api/payment/create"
     };
 
     private final CustomUserDetailService customUserDetailService;
