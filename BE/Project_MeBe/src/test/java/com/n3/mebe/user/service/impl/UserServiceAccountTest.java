@@ -88,7 +88,8 @@ class UserServiceAccountTest {
     void wrongTempPassword_changesNothing_andKeepsMarker() {
         forgotUser();
 
-        assertThat(service.changePassword(7, "0000000000", "newPass1")).contains("không khớp");
+        assertThatThrownBy(() -> service.changePassword(7, "0000000000", "newPass1")).isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_INCORRECT);
         verify(redis, never()).delete(any(String.class));
         verify(users, never()).save(any());
     }

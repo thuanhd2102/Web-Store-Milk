@@ -1,0 +1,82 @@
+package com.n3.mebe.auth.controller;
+
+import com.n3.mebe.auth.security.CustomFilterSecurity;
+import com.n3.mebe.auth.security.CustomUserDetailService;
+import com.n3.mebe.auth.security.JwtUtilHelper;
+import com.n3.mebe.auth.service.ILoginService;
+import com.n3.mebe.auth.service.impl.OtpService;
+import com.n3.mebe.notification.service.ISendMailService;
+import com.n3.mebe.shared.security.AccessGuard;
+import com.n3.mebe.shared.security.AuthorityResolver;
+import com.n3.mebe.user.controller.UserController;
+import com.n3.mebe.user.service.IUserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.http.MediaType;
+import org.springframework.mail.MailSendException;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Định dạng response mà FE dựa vào khi đăng nhập / đăng ký. */
+@WebMvcTest(controllers = {LoginController.class, UserController.class})
+@Import({CustomFilterSecurity.class, JwtUtilHelper.class, AccessGuard.class})
+@TestPropertySource(properties = "jwt.privateKey=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk=")
+class AccountWebTest {
+
+    @Autowired MockMvc mvc;
+
+    @MockBean ILoginService loginService;
+    @MockBean IUserService userService;
+    @MockBean ISendMailService mailService;
+    @MockBean OtpService otpService;
+    @MockBean AuthorityResolver authorityResolver;
+    @MockBean CustomUserDetailService userDetailService;
+    @MockBean StringRedisTemplate redis;
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void setUp() {
+        when(redis.opsForValue()).thenReturn(mock(ValueOperations.class));
+    }
+
+    @Test
+    void login_returnsTokenAndRole() throws Exception {
+        when(loginService.checkLogin("a", "b")).thenReturn(true);
+        when(loginService.getUserId("a")).thenReturn(1);
+        when(loginService.getUserRole("a")).thenReturn("admin");
+
+        mvc.perform(post("/login").param("username", "a").param("password", "b"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.role").value("admin"));
+    }
+
+    @Test
+    void wrongPassword_is401WithMessage() throws Exception {
+        mvc.perform(post("/login").param("username", "a").param("password", "sai"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void signup_succeedsEvenIfWelcomeMailFails() throws Exception {
+        when(userService.createUser(any())).thenReturn(true);
+        when(mailService.sendMailCreateSuccess(any())).thenThrow(new MailSendException("smtp"));
+
+        mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"a@b.vn\"}"))
+                .andExpect(status().isOk());
+    }
+}

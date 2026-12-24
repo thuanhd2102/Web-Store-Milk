@@ -80,21 +80,16 @@ export default function ChangePasswordPage() {
     
         meBeSrc.changePassword(userId, data)
             .then((res) => {
-                console.log("API response:", res);
-                if (res.data === "Password old does not match") {
-                    toast.error('Mật khẩu cũ không khớp');
-                } else {
-                    toast.success('Mật khẩu đã được thay đổi. Bạn sẽ đăng xuất trong giây lát.', {
-                        onClose: () => {
-                            localStorage.removeItem('USER_INFO');  
-                            window.location = '/'; 
-                        },
-                        autoClose: 2000
-                    });
-                }
+                toast.success('Mật khẩu đã được thay đổi. Bạn sẽ đăng xuất trong giây lát.', {
+                    onClose: () => {
+                        localStorage.removeItem('USER_INFO');
+                        window.location = '/';
+                    },
+                    autoClose: 2000
+                });
             })
             .catch((err) => {
-                toast.error('Lỗi khi thay đổi mật khẩu');
+                toast.error(err.response?.data?.msg || 'Lỗi khi thay đổi mật khẩu');
             });
     };
 

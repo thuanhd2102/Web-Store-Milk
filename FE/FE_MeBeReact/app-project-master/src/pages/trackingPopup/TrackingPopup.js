@@ -10,6 +10,7 @@ const TrackingPopup = ({ show, handleClose, orderId }) => {
      */
     const [orderDetails, setOrderDetails] = useState([]);
     useEffect(() => {
+        if (!orderId) return; // popup chưa mở cho đơn nào
         meBeSrc.getOrderDetail(orderId)
             .then((res) => {
                 setOrderDetails(res.data);

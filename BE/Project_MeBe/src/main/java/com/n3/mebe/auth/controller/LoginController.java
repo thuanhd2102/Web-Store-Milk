@@ -3,7 +3,9 @@ package com.n3.mebe.auth.controller;
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.user.dto.request.GoogleUser;
-import com.n3.mebe.shared.dto.ResponseData;
+import com.n3.mebe.auth.dto.LoginResponse;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.auth.service.ILoginService;
 import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.user.service.IUserService;
@@ -37,27 +39,17 @@ public class LoginController {
 
     @RateLimit(name = "login", max = 10)
     @PostMapping()
-    ResponseEntity<?> signin(@RequestParam String username,
-                             @RequestParam String password) {
-        ResponseData responseData = new ResponseData();
-
-        if (loginServiceImp.checkLogin(username, password)) {
-            int userId = loginServiceImp.getUserId(username);
-            String token = jwtUtilHelper.generateToken(username, userId);
-
-            // Lưu token vào Redis (FE dùng /login/check-token), sống đúng bằng hạn của JWT
-            String tokenKey = "TOKEN:" + token;
-            stringRedisTemplate.opsForValue().set(tokenKey, token, jwtUtilHelper.getExpirationMinutes(), TimeUnit.MINUTES);
-            String role = loginServiceImp.getUserRole(username);
-            responseData.setData(token);
-            responseData.setRole(role);
-        } else {
-            responseData.setData("");
-            responseData.setDescription("Tên đăng nhập và password không đúng!");
-            responseData.setSuccess(false);
+    ResponseEntity<LoginResponse> signin(@RequestParam String username,
+                                         @RequestParam String password) {
+        if (!loginServiceImp.checkLogin(username, password)) {
+            throw new AppException(ErrorCode.LOGIN_FAILED);
         }
+        int userId = loginServiceImp.getUserId(username);
+        String token = jwtUtilHelper.generateToken(username, userId);
 
-        return new ResponseEntity<>(responseData, HttpStatus.OK);
+        // Lưu token vào Redis (FE dùng /login/check-token), sống đúng bằng hạn của JWT
+        stringRedisTemplate.opsForValue().set("TOKEN:" + token, token, jwtUtilHelper.getExpirationMinutes(), TimeUnit.MINUTES);
+        return ResponseEntity.ok(new LoginResponse(token, loginServiceImp.getUserRole(username)));
     }
 
 

@@ -77,6 +77,9 @@ public enum ErrorCode {
 
     TOO_MANY_REQUESTS(1062, "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút", HttpStatus.TOO_MANY_REQUESTS),
 
+    LOGIN_FAILED(1063, "Tên đăng nhập hoặc mật khẩu không đúng!", HttpStatus.UNAUTHORIZED),
+    OLD_PASSWORD_INCORRECT(1064, "Mật khẩu cũ không khớp"),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

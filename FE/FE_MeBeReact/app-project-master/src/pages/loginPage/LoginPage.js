@@ -25,39 +25,30 @@ const LoginPage = ({ show, handleClose }) => {
 
   const onFinish = (values) => {
     setLoading(true); // Bắt đầu tải
-    console.log("Success:", values);
     userService
       .postLogin(values)
       .then((response) => {
-        if (response.success) {
-          localService.set(response.data); // Lưu token vào local storage
-          dispatch(
-            setLoginAction({ token: response.data, role: response.role })
-          ); // Lưu token và vai trò vào redux
+        localService.set(response.token); // Lưu token vào local storage
+        dispatch(
+          setLoginAction({ token: response.token, role: response.role })
+        ); // Lưu token và vai trò vào redux
 
-          notification.success({
-            message: "Đăng nhập thành công",
-            description: response.description,
-          });
+        notification.success({ message: "Đăng nhập thành công" });
 
-          if (response.role === "admin") {
-            navigate("/admin");
-          } else {
-            navigate("/");
-          }
-
-          setTimeout(() => {
-            window.location.reload();
-          }, 1000); // Reload the page after 1 second
+        if (response.role === "admin") {
+          navigate("/admin");
         } else {
-          throw new Error(response.description);
+          navigate("/");
         }
+
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000); // Reload the page after 1 second
       })
       .catch((error) => {
-        console.log("API lỗi:", error);
         notification.error({
           message: "Đăng nhập thất bại",
-          description: error.message,
+          description: error.response?.data?.msg || "Có lỗi xảy ra, vui lòng thử lại",
         });
       })
       .finally(() => {

@@ -1,28 +1,10 @@
-import axios from "axios";
-import { BASE_URL, configHeader } from "./config";
+import { https } from "./config";
 
 export const userService = {
+    /** @returns {Promise<{token: string, role: string}>} */
     postLogin: async (loginForm) => {
-        try {
-            const response = await axios.post(`${BASE_URL}/login`, null, {
-                params: loginForm,  // Using params to match @RequestParam in backend
-                headers: configHeader()
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error logging in:', error);
-            throw error;
-        }
+        // Gửi trong body dạng form, không để mật khẩu nằm trên URL
+        const response = await https.post("/login", new URLSearchParams(loginForm));
+        return response.data;
     },
-    postSignUp: async (signUpForm) => {
-        try {
-            const response = await axios.post(`${BASE_URL}/register`, signUpForm, {
-                headers: configHeader()
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error signing up:', error);
-            throw error;
-        }
-    }
 };

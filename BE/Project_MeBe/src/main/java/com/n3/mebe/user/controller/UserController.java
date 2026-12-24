@@ -5,6 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.n3.mebe.user.entity.UserRole;
 import com.n3.mebe.user.entity.UserStatus;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 
 import com.n3.mebe.user.dto.request.UserCreateForAdminRequest;
@@ -30,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/user")
 @RequiredArgsConstructor
@@ -56,7 +58,12 @@ public class UserController {
         boolean check = userService.createUser(request);
         ResponseData responseData = new ResponseData();
         if (check) {
-            sendMailService.sendMailCreateSuccess(request.getEmail());
+            try {
+                sendMailService.sendMailCreateSuccess(request.getEmail());
+            } catch (RuntimeException e) {
+                // Tài khoản đã tạo xong: lỗi mail không được báo thành đăng ký thất bại
+                log.error("Không gửi được mail chào mừng", e);
+            }
             responseData.setDescription("Đăng ký thành công");
             responseData.setSuccess(true);
             responseData.setStatus(200);

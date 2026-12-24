@@ -65,10 +65,9 @@ export default function OrderPage() {
             // Server đã trả lời rõ (hết hàng, đơn trước đã ghi nhận...): lần đặt sau là một lần mới
             checkoutKey.clear(method);
         }
-        const body = error.response?.data;
         notification.error({
             message: 'Đặt hàng chưa thành công',
-            description: body?.data?.message || body?.message || 'Không kết nối được máy chủ, vui lòng thử lại.'
+            description: error.response?.data?.msg || 'Không kết nối được máy chủ, vui lòng thử lại.'
         });
         submitting.current = false;
         setLoading(false);
@@ -156,8 +155,7 @@ export default function OrderPage() {
             } else if (selectedPaymentMethod === 'VNPay') {
                 meBeSrc.createVNPay(orderData, checkoutKey.get('VNPay', orderData))
                     .then(response => {
-                        // BE bọc kết quả trong { status, message, data }
-                        const { url } = response.data.data ?? response.data;
+                        const { url } = response.data;
                         if (!url) throw new Error('Không nhận được link thanh toán');
                         checkoutKey.clear('VNPay');
                         // Clear cartItems from state and localStorage
