@@ -1,5 +1,5 @@
-# Sử dụng hình ảnh JDK từ OpenJDK làm cơ sở
-FROM openjdk:17-jdk-alpine
+# JRE 17 (Eclipse Temurin). Image openjdk cũ đã bị gỡ khỏi Docker Hub
+FROM eclipse-temurin:17-jre-alpine
 
 # Sao chép tệp JAR của ứng dụng vào container
 COPY target/mebe-0.0.1-SNAPSHOT.jar mebe-0.0.1-SNAPSHOT.jar
