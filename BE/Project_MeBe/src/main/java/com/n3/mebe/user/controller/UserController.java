@@ -18,6 +18,7 @@ import com.n3.mebe.user.dto.response.UserForTrackingResponse;
 
 import com.n3.mebe.notification.service.ISendMailService;
 
+import com.n3.mebe.auth.service.impl.OtpService;
 import com.n3.mebe.user.service.IUserService;
 import jakarta.validation.Valid;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -36,6 +37,8 @@ public class UserController {
     private final IUserService userService;
 
     private final ISendMailService sendMailService;
+
+    private final OtpService otpService;
 
 
 
@@ -99,13 +102,9 @@ public class UserController {
 
     // API to check OTP
     @PostMapping("/check_otp")
-    public ResponseEntity<String> checkOtp(@RequestParam String otp) {
-        boolean isValid = sendMailService.checkOtp(otp);
-        if (isValid) {
-            return ResponseEntity.ok("Xác minh thành công");
-        } else {
-            return ResponseEntity.status(400).body("Mã xác minh không đúng hoặc đã hết hạn!");
-        }
+    public ResponseEntity<String> checkOtp(@RequestParam String email, @RequestParam String otp) {
+        otpService.verify(email, otp);
+        return ResponseEntity.ok("Xác minh thành công");
     }
 
     //Update guest to user
@@ -242,13 +241,14 @@ public class UserController {
 
     // check email lấy ra user bằng email
     //nếu email không có trên hệ thống thông báo email không tồn tại
+    @PreAuthorize("hasAuthority('user:read:all')")
     @GetMapping("/check_email")
     public UserResponse getUserByEmail(@RequestParam String email) {
         return userService.getUserByEmailResponse(email);
     }
 
 
-    // Lấy ra guest từng đặt hàng bằng email có trong order
+    // Lấy ra guest từng đặt hàng bằng email có trong order. Công khai, nhưng email phải vừa xác minh bằng OTP
     @GetMapping("/check_email_guest")
     public GuestResponse getGuestByEmail(@RequestParam String email) {
         return userService.getGuestByEmailResponse(email);

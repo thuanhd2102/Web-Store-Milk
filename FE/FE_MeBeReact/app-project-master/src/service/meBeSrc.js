@@ -191,19 +191,19 @@ export const meBeSrc = {
     },
 
     getUserByEmail: (email) => {
-        return https.get(`/user/check_email_guest?email=${email}`);
+        return https.get(`/user/check_email_guest`, { params: { email } });
     },
 
-    updateGuestToUser: (userId, data) => {
-        return https.put(`/user/signup_guest/${userId}`, data);
+    updateGuestToUser: (data) => {
+        return https.post(`/user/signup_guest`, data);
     },
 
     sendOtp: (email) => {
-        return https.post(`/user/send_otp_mail?email=${email}`);
+        return https.post(`/user/send_otp_mail`, null, { params: { email } });
     },
 
-    checkOtp: (otp) => {
-        return https.post(`/user/check_otp?otp=${otp}`);
+    checkOtp: (email, otp) => {
+        return https.post(`/user/check_otp`, null, { params: { email, otp } });
     },
 
     createWishlist: (data) => {

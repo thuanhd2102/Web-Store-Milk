@@ -70,6 +70,11 @@ public enum ErrorCode {
 
     INVALID_GUEST_INFO(1057, "Vui lòng nhập họ tên, email và số điện thoại hợp lệ"),
 
+    OTP_INVALID(1058, "Mã xác minh không đúng hoặc đã hết hạn!"),
+    OTP_TOO_MANY_ATTEMPTS(1059, "Bạn đã nhập sai quá nhiều lần, vui lòng gửi lại mã mới", HttpStatus.TOO_MANY_REQUESTS),
+    OTP_RESEND_TOO_SOON(1060, "Mã vừa được gửi, vui lòng đợi 1 phút rồi thử lại", HttpStatus.TOO_MANY_REQUESTS),
+    EMAIL_NOT_VERIFIED(1061, "Vui lòng xác minh email bằng mã OTP trước", HttpStatus.FORBIDDEN),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

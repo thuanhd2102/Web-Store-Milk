@@ -27,6 +27,7 @@ import com.n3.mebe.payment.repository.*;
 import com.n3.mebe.voucher.repository.*;
 import com.n3.mebe.wishlist.repository.*;
 import com.n3.mebe.shared.storage.service.ICloudinaryService;
+import com.n3.mebe.auth.service.impl.OtpService;
 import com.n3.mebe.user.service.IUserService;
 import com.n3.mebe.notification.service.impl.SendMailService;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -55,6 +56,8 @@ public class UserService implements IUserService {
 
     private final ICloudinaryService cloudinaryService;
     private final StringRedisTemplate stringRedisTemplate;
+
+    private final OtpService otpService;
 
     private final AddressMapper addressMapper;
 
@@ -134,26 +137,8 @@ public class UserService implements IUserService {
         return orderResponseList;
     }// </editor-fold>
 
-    // <editor-fold default state="collapsed" desc="Check Password Redis">
-    private boolean checkPasswordRedis(String password) {
-        String passwordKey = "password:" + password;
-        String storedOtp = stringRedisTemplate.opsForValue().get(passwordKey);
-
-        // check xem mật khẩu trên redis còn tồn tại không và có metch với mật khẩu đã nhập
-        if (storedOtp != null && storedOtp.equals(password)) {
-            //nếu có thì xóa redis
-            invalidatePassword(password);
-            return true;
-        } else {
-            return false;
-        }
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="Invalidate Password">
-    private void invalidatePassword(String password) {
-        String passwordKey = "password:" + password;
-        stringRedisTemplate.delete(passwordKey);
-    }// </editor-fold>
+    /** Mật khẩu tạm (quên mật khẩu) của user còn hạn. Khoá theo userId, không theo giá trị mật khẩu. */
+    public static final String TEMP_PASSWORD_KEY = "password:reset:";
 
 
 
@@ -364,6 +349,10 @@ public class UserService implements IUserService {
     // <editor-fold default state="collapsed" desc="Update Guest To User">
     @Override
     public boolean updateGuestToUser(UserCreateRequest request){
+        otpService.requireVerified(request.getEmail());
+        if (iUserRepository.existsByEmail(request.getEmail())) {
+            throw new AppException(ErrorCode.EMAIL_EXIST);
+        }
         boolean check = false;
         User user = new User();
         UserRole role = UserRole.MEMBER;
@@ -378,6 +367,7 @@ public class UserService implements IUserService {
             if (!iUserRepository.existsByPhoneNumber(request.getPhoneNumber())) {
                     user.setFirstName(request.getFirstName());
                     user.setLastName(request.getLastName());
+                    user.setEmail(request.getEmail());
                     //da check thanh cong khong co Username bi trung
                     user.setUsername(request.getUsername());
                     PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
@@ -397,6 +387,7 @@ public class UserService implements IUserService {
                     user.setDeleteAt(null);
                     iUserRepository.save(user);
                     publishAccessChanged(user.getUserId(), UserAccessChangedEvent.Change.CREATED, user.getRole());
+                    otpService.clearVerified(request.getEmail());
                     check = true;
             }else {
                 throw new AppException(ErrorCode.PHONE_NUMBER_EXIST);
@@ -505,8 +496,8 @@ public class UserService implements IUserService {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(10);
         boolean check = passwordEncoder.matches(oldPassword, user.getPassword());
         // Nếu trạng thái là quên thì mới vào
-        if (user.getStatus() == UserStatus.FORGOT_PASSWORD) {
-            boolean checkRedis = checkPasswordRedis(oldPassword);
+        if (check && user.getStatus() == UserStatus.FORGOT_PASSWORD) {
+            boolean checkRedis = Boolean.TRUE.equals(stringRedisTemplate.delete(TEMP_PASSWORD_KEY + id));
             //check xem redis mật khẩu còn hạn không
             if(!checkRedis){
                 throw new AppException(ErrorCode.PASSWORD_TIME_OUT);
@@ -575,7 +566,8 @@ public class UserService implements IUserService {
     // <editor-fold default state="collapsed" desc="get Guest By Email Response">
     @Override
     public GuestResponse getGuestByEmailResponse(String email) {
-        //lấy ra user by email
+        // Tên, số điện thoại của khách: chỉ trả cho người đã xác minh email bằng OTP
+        otpService.requireVerified(email);
         Order order = iOrderRepository.findFirstByEmailOrderByCreatedAtAsc(email);
 
         if(order == null){

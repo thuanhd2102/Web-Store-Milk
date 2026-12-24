@@ -59,7 +59,9 @@ public class CustomFilterSecurity {
             "/voucher/**",
             // VNPay gọi về, không có JWT: xác thực bằng chữ ký vnp_SecureHash
             "/order/create_vnpay",
-            "/api/payment/vnpay_ipn"
+            "/api/payment/vnpay_ipn",
+            // Trang đăng ký: service bắt buộc email đã xác minh OTP
+            "/user/check_email_guest"
     };
 
     /**
