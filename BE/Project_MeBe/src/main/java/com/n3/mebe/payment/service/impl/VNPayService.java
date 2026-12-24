@@ -9,6 +9,7 @@ import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.util.VNPayUtils;
+import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
 public class VNPayService {
 
     private static final String PENDING_KEY = "vnpay:pending:";
+    private static final String LINK_KEY = "vnpay:link:";
     private static final String SUCCESS_CODE = "00";
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNP_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -40,14 +42,37 @@ public class VNPayService {
     /** Lâu hơn hạn của link: khách có thể trả tiền ở phút cuối, và VNPay gọi lại IPN nhiều lần. */
     private static final Duration PENDING_TTL = Duration.ofHours(2);
 
+    /** Link đã trả cho một Idempotency-Key. */
+    private record SavedLink(String fingerprint, PaymentResponse response) {
+    }
+
     private final StringRedisTemplate redisTemplate;
 
     private final VNPayProperties vnPayProperties;
 
     private final ObjectMapper objectMapper;
 
-    /** @param totalAmount do server tính (IOrderPricingService), không lấy từ client */
-    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount) throws JsonProcessingException {
+    /** Link đã tạo với cùng khoá, còn hạn. Cùng khoá mà nội dung đơn khác: IDEMPOTENCY_KEY_REUSED. */
+    public Optional<PaymentResponse> findPaymentUrl(IdempotencyToken token) {
+        String json = redisTemplate.opsForValue().get(LINK_KEY + token.key());
+        if (json == null) {
+            return Optional.empty();
+        }
+        try {
+            SavedLink saved = objectMapper.readValue(json, SavedLink.class);
+            token.requireSameRequest(saved.fingerprint());
+            return Optional.of(saved.response());
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Không đọc được link thanh toán đã lưu", e);
+        }
+    }
+
+    /**
+     * @param totalAmount do server tính (IOrderPricingService), không lấy từ client
+     * @param idempotency null nếu client không gửi khoá
+     */
+    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount,
+                                            IdempotencyToken idempotency) throws JsonProcessingException {
         ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
         // Có ngày giờ để không bao giờ trùng mã của giao dịch cũ (mã này unique trong DB)
         String txnRef = now.format(VNP_DATE) + VNPayUtils.getRandomNumber(8);
@@ -76,6 +101,13 @@ public class VNPayService {
         response.setMessage("Successfully created payment");
         response.setURL(vnPayProperties.payUrl() + "?" + query + "&vnp_SecureHash=" + sign(query));
         response.setPaymentID(txnRef);
+        if (idempotency != null) {
+            String saved = objectMapper.writeValueAsString(new SavedLink(idempotency.fingerprint(), response));
+            // SETNX: 2 request cùng lúc thì chỉ link lưu trước được dùng, link kia không ai nhận nên tự hết hạn
+            if (!Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(LINK_KEY + idempotency.key(), saved, LINK_TTL))) {
+                return findPaymentUrl(idempotency).orElse(response);
+            }
+        }
         return response;
     }
 

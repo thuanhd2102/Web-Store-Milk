@@ -138,8 +138,8 @@ export const meBeSrc = {
         return https.get(`/order/code=${code}`);
     },
 
-    createOrder: (data) => {
-        return https.post(`/order/create_cod`, data);
+    createOrder: (data, idempotencyKey) => {
+        return https.post(`/order/create_cod`, data, { headers: { "Idempotency-Key": idempotencyKey } });
     },
 
     createOrderVnPay: (data) => {
@@ -158,8 +158,8 @@ export const meBeSrc = {
         return https.get(`/order_details/list/orderId=${orderId}`);
     },
 
-    createVNPay: (data) => {
-        return https.post(`api/payment/create`, data);
+    createVNPay: (data, idempotencyKey) => {
+        return https.post(`api/payment/create`, data, { headers: { "Idempotency-Key": idempotencyKey } });
     },
 
     forgotPassword: (email) => {

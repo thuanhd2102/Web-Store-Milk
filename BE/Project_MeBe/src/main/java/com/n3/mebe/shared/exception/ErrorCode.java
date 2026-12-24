@@ -65,6 +65,9 @@ public enum ErrorCode {
     PAYMENT_AMOUNT_MISMATCH(1054, "Giá đơn hàng đã thay đổi so với số tiền đã thanh toán, cửa hàng sẽ liên hệ hoàn tiền", HttpStatus.CONFLICT),
 
 
+    IDEMPOTENCY_KEY_INVALID(1055, "Idempotency-Key không hợp lệ (8-100 ký tự chữ, số, gạch ngang, gạch dưới)"),
+    IDEMPOTENCY_KEY_REUSED(1056, "Đơn hàng trước đó đã được ghi nhận, vui lòng kiểm tra email trước khi đặt lại", HttpStatus.CONFLICT),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

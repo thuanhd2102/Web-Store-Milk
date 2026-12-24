@@ -6,6 +6,8 @@ import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.util.VNPayUtils;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -125,7 +128,7 @@ class VNPayServiceTest {
         PlaceOrderRequest order = new PlaceOrderRequest();
         order.setShipAddress("1 Lê Lợi");
 
-        var response = service.createPaymentUrl(order, new BigDecimal("150000.00"));
+        var response = service.createPaymentUrl(order, new BigDecimal("150000.00"), null);
 
         Map<String, String> params = new HashMap<>();
         UriComponentsBuilder.fromUriString(response.getURL()).build().getQueryParams()
@@ -141,6 +144,27 @@ class VNPayServiceTest {
         assertThat(pending.amount()).isEqualByComparingTo("150000");
         assertThat(pending.order().getShipAddress()).isEqualTo("1 Lê Lợi");
         assertThat(pending.failure()).isNull();
+    }
+
+    @Test
+    void sameIdempotencyKey_returnsFirstLink_andRejectsDifferentOrder() throws Exception {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        when(redis.opsForValue()).thenReturn(values);
+        IdempotencyToken token = new IdempotencyToken("K1", "F1");
+        when(values.setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), any(), any(Duration.class))).thenReturn(true);
+
+        var first = service.createPaymentUrl(new PlaceOrderRequest(), new BigDecimal("150000"), token);
+
+        ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
+        verify(values).setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), saved.capture(), any(Duration.class));
+        when(values.get("vnpay:link:K1")).thenReturn(saved.getValue());
+        assertThat(service.findPaymentUrl(token)).contains(first);
+        // Thua cuộc đua SETNX: trả link của request thắng
+        when(values.setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), any(), any(Duration.class))).thenReturn(false);
+        assertThat(service.createPaymentUrl(new PlaceOrderRequest(), new BigDecimal("150000"), token)).isEqualTo(first);
+
+        assertThatThrownBy(() -> service.findPaymentUrl(new IdempotencyToken("K1", "F2")))
+                .isInstanceOf(AppException.class);
     }
 
     private static Map<String, String> signedCallback() {

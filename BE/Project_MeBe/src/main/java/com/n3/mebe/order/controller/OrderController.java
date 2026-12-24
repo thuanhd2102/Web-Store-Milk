@@ -12,16 +12,15 @@ import com.n3.mebe.order.dto.request.OrderStatusRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
-import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.order.service.IOrderDetailsService;
 import com.n3.mebe.order.service.IOrderService;
+import com.n3.mebe.order.service.impl.CodCheckoutService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
 import com.n3.mebe.shared.exception.AppException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,6 +39,8 @@ public class OrderController {
     private final IOrderService orderService;
 
     private final IOrderDetailsService orderDetailsService;
+
+    private final CodCheckoutService codCheckoutService;
 
     private final VNPayCheckoutService vnPayCheckoutService;
 
@@ -86,10 +87,12 @@ public class OrderController {
     // Create order cod
     @PreAuthorize("#orderRequest.guest != null or @access.isSelf(#orderRequest.userId)")
     @PostMapping("/create_cod")
-    public ResponseEntity<TransactionStatusDTO> createOrderByCOD(@Valid @RequestBody PlaceOrderRequest orderRequest) {
+    public ResponseEntity<TransactionStatusDTO> createOrderByCOD(
+            @Valid @RequestBody PlaceOrderRequest orderRequest,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
         try {
-            Order order = orderService.placeOrder(orderRequest, PaymentMethod.COD, null);
+            Order order = codCheckoutService.place(orderRequest, idempotencyKey);
             transactionStatusDTO.setStatus("Ok");
             transactionStatusDTO.setMessage("Create Order successfully processed");
             transactionStatusDTO.setData(order.getOrderCode());
@@ -98,7 +101,7 @@ public class OrderController {
             // Hết hàng, voucher không hợp lệ...: transaction đã rollback, kho không bị trừ
             transactionStatusDTO.setStatus("No");
             transactionStatusDTO.setMessage(e.getErrorCode().getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(transactionStatusDTO);
+            return ResponseEntity.status(e.getErrorCode().getHttpStatus()).body(transactionStatusDTO);
         }
     }
 

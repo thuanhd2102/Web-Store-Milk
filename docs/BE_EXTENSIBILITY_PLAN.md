@@ -92,7 +92,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 - [ ] **D3. Tắt `open-in-view`** sau khi mọi DTO được map trong service (đã chuẩn bị ở Phase 1).
 - [ ] **D4. Rate limit:** đăng ký `RateLimitInterceptor` (đã viết, chưa bật) cho `/login`, `/forgot_password`, hoặc dùng Bucket4j.
 - [ ] **D5. Resilience4j** (timeout, retry, circuit breaker) cho Cloudinary, SMTP, VNPay.
-- [ ] **D6. Idempotency-Key** cho `POST /orders`: bấm 2 lần chỉ tạo 1 đơn.
+- [x] **D6. Idempotency-Key** cho `POST /order/create_cod` và `/api/payment/create`: bấm 2 lần chỉ tạo 1 đơn / 1 link VNPay.
 
 ### Giai đoạn E: Tính năng có thể thêm (sau khi có ranh giới)
 

@@ -21,6 +21,7 @@ import com.n3.mebe.voucher.entity.*;
 import com.n3.mebe.wishlist.entity.*;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
+import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.order.mapper.OrderMapper;
 import com.n3.mebe.user.mapper.UserMapper;
 import com.n3.mebe.user.repository.*;
@@ -161,6 +162,13 @@ public class OrderService implements IOrderService {
     @Override
     @Transactional
     public Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, GatewayPayment gatewayPayment) {
+        return placeOrder(request, paymentMethod, gatewayPayment, null);
+    }
+
+    @Override
+    @Transactional
+    public Order placeOrder(PlaceOrderRequest request, PaymentMethod paymentMethod, GatewayPayment gatewayPayment,
+                            IdempotencyToken idempotency) {
         if (paymentMethod == null) {
             throw new IllegalArgumentException("paymentMethod is required");
         }
@@ -193,6 +201,10 @@ public class OrderService implements IOrderService {
         order.setOrderCode(newOrderCode());
         order.setShipAddress(request.getShipAddress());
         order.setNote(request.getNote());
+        if (idempotency != null) {
+            order.setIdempotencyKey(idempotency.key());
+            order.setIdempotencyFingerprint(idempotency.fingerprint());
+        }
         Date now = new Date();
         order.setCreatedAt(now);
         order.setUpdatedAt(now);

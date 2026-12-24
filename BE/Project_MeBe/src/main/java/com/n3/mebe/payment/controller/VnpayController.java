@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
+import com.n3.mebe.shared.idempotency.IdempotencyToken;
+import com.n3.mebe.shared.idempotency.IdempotencyTokenFactory;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
@@ -38,16 +40,28 @@ public class VnpayController {
 
     private final VNPayCheckoutService checkoutService;
 
+    private final IdempotencyTokenFactory idempotencyFactory;
+
 
     @PreAuthorize("#request.guest != null or @access.isSelf(#request.userId)")
     @PostMapping("/create")
-    ResponseEntity<?> createPayment(@Valid @RequestBody PlaceOrderRequest request) throws JsonProcessingException {
+    ResponseEntity<?> createPayment(
+            @Valid @RequestBody PlaceOrderRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) throws JsonProcessingException {
         // Số tiền gửi sang VNPay do server tính từ giá trong DB + voucher (không dùng totalAmount của client).
         // Báo giá cũng kiểm tra sơ bộ tồn kho để khách không trả tiền cho món đã hết.
         Integer userId = request.getGuest() != null ? null : request.getUserId();
+        IdempotencyToken idempotency = idempotencyFactory.create(idempotencyKey, userId, request).orElse(null);
+        if (idempotency != null) {
+            // Bấm lại cùng một lần đặt hàng: trả đúng link cũ, khách không thể trả tiền cho 2 link
+            PaymentResponse existing = paymentService.findPaymentUrl(idempotency).orElse(null);
+            if (existing != null) {
+                return ResponseEntity.ok(existing);
+            }
+        }
         BigDecimal total = pricingService.quote(request, userId).total();
 
-        PaymentResponse response = paymentService.createPaymentUrl(request, total);
+        PaymentResponse response = paymentService.createPaymentUrl(request, total, idempotency);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 

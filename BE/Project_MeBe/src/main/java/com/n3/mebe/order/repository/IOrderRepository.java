@@ -37,6 +37,8 @@ public interface IOrderRepository extends JpaRepository<Order, Integer> {
 
     Order findByOrderCode(String code);
 
+    Optional<Order> findByIdempotencyKey(String idempotencyKey);
+
     /** userId của chủ đơn (dùng cho kiểm tra quyền :own). Đơn của khách vãng lai không có user → empty. */
     @Query("SELECT o.user.userId FROM Order o WHERE o.orderId = :id")
     Optional<Integer> findOwnerIdById(@Param("id") int id);
