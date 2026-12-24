@@ -478,8 +478,9 @@ public class UserService implements IUserService {
     @Override
     @Transactional
     public void deleteUserById(int id){
-        iUserRepository.deleteById(id);
+        // Báo trước khi xoá: iam còn đọc được role của user để chặn xoá super admin cuối cùng.
         publishAccessChanged(id, UserAccessChangedEvent.Change.DELETED, null);
+        iUserRepository.deleteById(id);
     }// </editor-fold>
 
     /** Báo cho module khác (iam) biết quyền của user có thể đã đổi. Listener chạy cùng transaction. */

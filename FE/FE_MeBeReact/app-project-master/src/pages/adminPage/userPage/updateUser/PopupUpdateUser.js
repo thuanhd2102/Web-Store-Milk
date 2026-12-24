@@ -209,19 +209,6 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                     </div>
 
                     <div className="form-group role_point">
-                        <div className="form-group role">
-                            <label htmlFor="role">Ủy quyền</label>
-                            <select
-                                id="role"
-                                value={formData.role}
-                                onChange={handleChange}
-                            >
-                                <option value="member">Thành viên</option>
-                                <option value="staff">Nhân viên</option>
-                                <option value="admin">Quản trị viên</option>
-                            </select>
-                        </div>
-
                         <div className="form-group point">
                             <label htmlFor="point">Điểm</label>
                             <input

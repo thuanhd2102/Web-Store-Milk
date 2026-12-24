@@ -7,12 +7,16 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface IIamUserRoleRepository extends JpaRepository<IamUserRole, IamUserRoleId> {
 
     @Query("SELECT ur FROM IamUserRole ur JOIN FETCH ur.role WHERE ur.id.userId = :userId")
     List<IamUserRole> findByUserId(@Param("userId") int userId);
+
+    @Query("SELECT ur FROM IamUserRole ur JOIN FETCH ur.role WHERE ur.id.userId IN :userIds")
+    List<IamUserRole> findByUserIds(@Param("userIds") Collection<Integer> userIds);
 
     boolean existsByIdUserId(Integer userId);
 

@@ -74,6 +74,13 @@ public class IamAdminController {
         return "Đã xoá vai trò";
     }
 
+    /** Role của nhiều user: /users/roles?ids=1,2,3 */
+    @GetMapping("/users/roles")
+    @PreAuthorize("hasAuthority('iam:role:read')")
+    public List<UserRolesResponse> usersRoles(@RequestParam List<Integer> ids) {
+        return userRoleService.getRolesOf(ids);
+    }
+
     @GetMapping("/users/{userId}/roles")
     @PreAuthorize("hasAuthority('iam:role:read')")
     public UserRolesResponse userRoles(@PathVariable int userId) {

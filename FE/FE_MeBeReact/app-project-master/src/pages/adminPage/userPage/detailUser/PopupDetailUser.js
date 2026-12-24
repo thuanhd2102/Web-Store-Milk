@@ -4,7 +4,7 @@ import { Modal } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
 import PopupUpdateUser from '../updateUser/PopupUpdateUser';
 
-const PopupDetailUser = ({ show, handleClose, user_id }) => {
+const PopupDetailUser = ({ show, handleClose, user_id, roles }) => {
     const [showUpdateUser, setShowUpdateUser] = useState(false);
 
     /**
@@ -157,11 +157,11 @@ const PopupDetailUser = ({ show, handleClose, user_id }) => {
                         </div>
 
                         <div className="form-group role">
-                            <label htmlFor="role">Ủy quyền</label>
+                            <label htmlFor="role">Vai trò</label>
                             <input
                                 type='text'
                                 id="role"
-                                value={getRole(user.role)}
+                                value={roles ? roles.map((role) => role.name).join(", ") : getRole(user.role)}
                                 readOnly
                             />
                         </div>
