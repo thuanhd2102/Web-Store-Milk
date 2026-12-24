@@ -1,44 +1,59 @@
 package com.n3.mebe.shared.web;
 
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.time.Duration;
 
 /**
- * Rate limit đơn giản theo IP bằng Redis (fixed window).
- * Mỗi IP được gọi tối đa MAX_REQUESTS lần trong WINDOW.
- * Chưa được đăng ký vào WebMvcConfigurer - đăng ký khi cần dùng.
+ * Giới hạn số lần gọi theo IP cho các API có {@link RateLimit}, đếm bằng Redis theo cửa sổ cố định.
+ * Chạy sau reverse proxy thì phải đặt FORWARD_HEADERS_STRATEGY=native, nếu không mọi khách bị tính chung IP của proxy.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-    private static final int MAX_REQUESTS = 20;
-    private static final Duration WINDOW = Duration.ofMinutes(1);
-
-    private final StringRedisTemplate stringRedisTemplate;
+    private final StringRedisTemplate redis;
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String key = "rate_limit:" + request.getRemoteAddr();
-
-        Long count = stringRedisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1) {
-            // Request đầu tiên trong cửa sổ -> đặt thời gian hết hạn
-            stringRedisTemplate.expire(key, WINDOW);
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!(handler instanceof HandlerMethod method)) {
+            return true;
         }
-
-        if (count != null && count > MAX_REQUESTS) {
-            response.setStatus(429); // HTTP 429 Too Many Requests
-            response.getWriter().write("Spam detected! Xin vui lòng thử lại sau.");
-            return false;
+        RateLimit limit = method.getMethodAnnotation(RateLimit.class);
+        if (limit == null) {
+            return true;
         }
-
+        long now = System.currentTimeMillis() / 1000;
+        long window = now / limit.windowSeconds();
+        if (count(limit, request.getRemoteAddr(), window) > limit.max()) {
+            response.setHeader("Retry-After", String.valueOf((window + 1) * limit.windowSeconds() - now));
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
+        }
         return true;
+    }
+
+    private long count(RateLimit limit, String ip, long window) {
+        // Số thứ tự cửa sổ nằm trong key: dù lệnh expire bị lỡ thì IP cũng không bị chặn mãi
+        String key = "rate_limit:" + limit.name() + ":" + ip + ":" + window;
+        try {
+            Long count = redis.opsForValue().increment(key);
+            redis.expire(key, Duration.ofSeconds(limit.windowSeconds()));
+            return count == null ? 0 : count;
+        } catch (DataAccessException e) {
+            // Redis chết thì cho qua: thà mất giới hạn còn hơn không ai đặt hàng được
+            log.warn("Không đếm được rate limit {}: {}", limit.name(), e.getMessage());
+            return 0;
+        }
     }
 }
