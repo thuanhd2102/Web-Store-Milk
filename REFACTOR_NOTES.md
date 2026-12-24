@@ -88,6 +88,14 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## FE khớp với response của BE — branch `fix/fe-response-envelope`
+
+- BE bọc mọi kết quả trong `{status, message, data, pageSize, currentPage}`. FE bóc lớp này **một chỗ** ở `service/config.js`: các trang đọc thẳng `res.data`, thông báo lỗi ở `error.response.data.msg`. Gọi API luôn qua `https`, không dùng `axios` trực tiếp.
+- Token gắn vào từng request (trước đây luôn gửi `Bearer undefined`). Token hết hạn/hỏng → 401 → xoá phiên, về `/signin`.
+- `POST /login`: đúng trả `data: {token, role}` (trước là chuỗi token, mất role); sai trả 401. FE gửi mật khẩu trong body, không còn trên URL.
+- Đổi mật khẩu với mật khẩu cũ sai trả 400 (trước là 200 nên FE báo thành công). Đăng ký không còn báo lỗi 500 khi gửi mail chào mừng thất bại.
+- URL của BE đổi được bằng `REACT_APP_API_URL` lúc build FE.
+
 ## D4 — Rate limit — branch `feature/rate-limit`
 
 - Gắn `@RateLimit(name, max, windowSeconds)` lên method controller là có giới hạn theo IP; quá thì 429 dạng JSON kèm `Retry-After`.
