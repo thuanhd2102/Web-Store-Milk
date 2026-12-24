@@ -5,7 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
@@ -49,7 +49,7 @@ public class VnpayController {
     @PostMapping("/create")
     ResponseEntity<?> createPayment(
             @Valid @RequestBody PlaceOrderRequest request,
-            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) throws JsonProcessingException {
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) throws JacksonException {
         // Số tiền gửi sang VNPay do server tính từ giá trong DB + voucher (không dùng totalAmount của client).
         // Báo giá cũng kiểm tra sơ bộ tồn kho để khách không trả tiền cho món đã hết.
         Integer userId = request.getGuest() != null ? null : request.getUserId();

@@ -25,7 +25,6 @@ public class OrderRefundRequest {
     @DecimalMax(value = Rules.MONEY_MAX, message = Rules.MONEY_MSG)
     private BigDecimal totalAmount;
     @NotNull(message = "INVALID_ORDER_ITEM")
-    @Valid
-    private List<OrderDetailsRequest> orderDetails;
+    private List<@Valid OrderDetailsRequest> orderDetails;
 
 }

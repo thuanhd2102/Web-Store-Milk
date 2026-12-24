@@ -1,7 +1,7 @@
 package com.n3.mebe.shared.validation;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
@@ -28,8 +28,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RequestRulesTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+    // Cùng quy tắc với app: spring.jackson.use-jackson2-defaults=true
     private final JsonPart jsonPart = new JsonPart(
-            new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false), validator);
+            JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build(), validator);
 
     /** Thêm API mới mà quên @Valid thì quy tắc trong request không chạy: test này đỏ. */
     @Test

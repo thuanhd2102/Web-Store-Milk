@@ -1,6 +1,6 @@
 package com.n3.mebe.auth.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.dto.ApiResponse;
 import com.n3.mebe.shared.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletResponse;

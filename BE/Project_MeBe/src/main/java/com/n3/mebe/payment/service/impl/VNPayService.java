@@ -1,7 +1,7 @@
 package com.n3.mebe.payment.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.dto.PendingPayment;
@@ -62,7 +62,7 @@ public class VNPayService {
             SavedLink saved = objectMapper.readValue(json, SavedLink.class);
             token.requireSameRequest(saved.fingerprint());
             return Optional.of(saved.response());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Không đọc được link thanh toán đã lưu", e);
         }
     }
@@ -72,7 +72,7 @@ public class VNPayService {
      * @param idempotency null nếu client không gửi khoá
      */
     public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount,
-                                            IdempotencyToken idempotency) throws JsonProcessingException {
+                                            IdempotencyToken idempotency) throws JacksonException {
         ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
         // Có ngày giờ để không bao giờ trùng mã của giao dịch cũ (mã này unique trong DB)
         String txnRef = now.format(VNP_DATE) + VNPayUtils.getRandomNumber(8);
@@ -99,7 +99,7 @@ public class VNPayService {
         PaymentResponse response = new PaymentResponse();
         response.setStatus("OK");
         response.setMessage("Successfully created payment");
-        response.setURL(vnPayProperties.payUrl() + "?" + query + "&vnp_SecureHash=" + sign(query));
+        response.setUrl(vnPayProperties.payUrl() + "?" + query + "&vnp_SecureHash=" + sign(query));
         response.setPaymentID(txnRef);
         if (idempotency != null) {
             String saved = objectMapper.writeValueAsString(new SavedLink(idempotency.fingerprint(), response));
@@ -158,7 +158,7 @@ public class VNPayService {
         }
         try {
             return Optional.of(objectMapper.readValue(json, PendingPayment.class));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Không đọc được đơn chờ thanh toán " + txnRef, e);
         }
     }
@@ -166,7 +166,7 @@ public class VNPayService {
     public void markFailed(String txnRef, PendingPayment pending, String reason) {
         try {
             savePending(txnRef, pending.failed(reason));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Không lưu được trạng thái thanh toán " + txnRef, e);
         }
     }
@@ -175,7 +175,7 @@ public class VNPayService {
         redisTemplate.delete(PENDING_KEY + txnRef);
     }
 
-    private void savePending(String txnRef, PendingPayment pending) throws JsonProcessingException {
+    private void savePending(String txnRef, PendingPayment pending) throws JacksonException {
         redisTemplate.opsForValue().set(PENDING_KEY + txnRef, objectMapper.writeValueAsString(pending), PENDING_TTL);
     }
 

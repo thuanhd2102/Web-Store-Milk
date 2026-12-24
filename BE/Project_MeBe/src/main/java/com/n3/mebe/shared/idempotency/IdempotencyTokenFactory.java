@@ -1,7 +1,7 @@
 package com.n3.mebe.shared.idempotency;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +37,7 @@ public class IdempotencyTokenFactory {
             return Optional.of(new IdempotencyToken(
                     sha256((userId == null ? "guest" : "user:" + userId) + "|" + rawKey),
                     sha256(objectMapper.writeValueAsString(request))));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Không tạo được dấu vân tay của request", e);
         }
     }

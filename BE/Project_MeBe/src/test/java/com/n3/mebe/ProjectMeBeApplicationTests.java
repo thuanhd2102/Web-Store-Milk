@@ -32,7 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.containers.MSSQLServerContainer;
+import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -46,13 +46,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(classes = ProjectMeBeApplication.class)
-@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 class ProjectMeBeApplicationTests {
 
     @Container
     @ServiceConnection
-    static MSSQLServerContainer<?> sqlServer =
-            new MSSQLServerContainer<>("mcr.microsoft.com/mssql/server:2019-latest").acceptLicense();
+    static MSSQLServerContainer sqlServer =
+            new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2019-latest").acceptLicense();
 
     @Container
     @ServiceConnection(name = "redis")
@@ -238,7 +238,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private com.n3.mebe.user.service.IUserService userService;
     @Autowired
-    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private tools.jackson.databind.ObjectMapper objectMapper;
 
     /** API người dùng không lộ mật khẩu; người chỉ có quyền sửa user không chiếm được tài khoản super admin. */
     @Test
@@ -247,7 +247,7 @@ class ProjectMeBeApplicationTests {
         assertThat(tx.<String>execute(s -> {
             try {
                 return objectMapper.writeValueAsString(userService.getAllUser());
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            } catch (tools.jackson.core.JacksonException e) {
                 throw new IllegalStateException(e);
             }
         })).contains("username").doesNotContain("password").doesNotContain("$2a$");

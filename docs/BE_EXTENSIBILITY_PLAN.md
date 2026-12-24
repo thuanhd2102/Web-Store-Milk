@@ -1,6 +1,6 @@
 # Plan mở rộng BE Java (Me&Be)
 
-Phạm vi: `BE/Project_MeBe`. Hiện trạng: Spring Boot 3.3.0, Java 17, khoảng 166 file Java, cấu trúc modular monolith theo 9 module (`auth`, `user`, `catalog`, `order`, `payment`, `voucher`, `wishlist`, `notification`, `shared`). Phase 0 và một phần Phase 1 đã xong, xem [REFACTOR_NOTES.md](../REFACTOR_NOTES.md).
+Phạm vi: `BE/Project_MeBe`. Hiện trạng: Spring Boot 4.2.1, Java 17, khoảng 166 file Java, cấu trúc modular monolith theo 9 module (`auth`, `user`, `catalog`, `order`, `payment`, `voucher`, `wishlist`, `notification`, `shared`). Phase 0 và một phần Phase 1 đã xong, xem [REFACTOR_NOTES.md](../REFACTOR_NOTES.md).
 
 Mục tiêu của plan: thêm tính năng mới (giỏ hàng, khuyến mãi, giao hàng, cổng thanh toán khác...) mà **không phải sửa chéo nhiều module**, chạy được nhiều instance, và có test làm lưới an toàn.
 
@@ -20,7 +20,7 @@ Mục tiêu của plan: thêm tính năng mới (giỏ hàng, khuyến mãi, gia
 | 8 | API không theo REST, kiểu trả về lẫn lộn | `/update_product={id}`, `/delete/product_id={id}`; endpoint trả `boolean`, `String`, `ResponseData`; tự `new ObjectMapper()` trong controller | FE khó dùng, khó sinh tài liệu và client tự động. |
 | 9 | Validate đầu vào gần như không có | Cả project chỉ có 3 chỗ `@Valid` | Dữ liệu bẩn đi thẳng xuống DB. |
 | 10 | `@Scheduled` chạy trên mọi instance | `ProductService`, `WishListService`, `CloudinaryService` | Chạy 2 instance thì job chạy 2 lần. |
-| 11 | Spring Boot 3.3 đã hết hỗ trợ open-source (30/06/2025) | `pom.xml` | Không còn bản vá bảo mật miễn phí. |
+| 11 | ~~Spring Boot 3.3 đã hết hỗ trợ~~ → đã lên 4.2.1 (B1) | `pom.xml` | Hết hạn hỗ trợ 31/12/2027. |
 | 12 | Không có OpenAPI, Actuator, CI | `pom.xml`, `.github/` | Không có tài liệu API, health check hay build tự động. `docker-compose.yml` còn đường dẫn tuyệt đối của server (`/home/root/test_servere/...`). |
 | 13 | Ánh xạ DTO bằng ModelMapper (reflection) và `java.util.Date` | 10 file dùng ModelMapper; `Order.createdAt` | Lỗi mapping chỉ lộ lúc chạy; xử lý thời gian dễ sai múi giờ. |
 
@@ -61,7 +61,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 
 ### Giai đoạn B: Nền tảng hạ tầng (song song được với A)
 
-- [ ] **B1. Nâng Spring Boot 3.3 → 3.5** (ít thay đổi, có OpenRewrite recipe), sau đó lên **4.x** (vẫn chạy Java 17, khuyến nghị Java 21/25). Dùng OpenRewrite (`rewrite-spring`) để tự động hoá phần lớn thay đổi.
+- [x] **B1. Nâng Spring Boot 3.3 → 3.5.16 → 4.2.1** (vẫn Java 17). Chi tiết ở REFACTOR_NOTES.
 - [ ] **B2. Java 21 + virtual threads** (`spring.threads.virtual.enabled=true`): tăng thông lượng cho các request chờ I/O (DB, Cloudinary, SMTP) mà không phải đổi code.
 - [ ] **B3. OpenAPI:** `springdoc-openapi`, có Swagger UI tại `/swagger-ui.html`. FE có thể sinh client TypeScript từ đó.
 - [ ] **B4. Quan sát hệ thống:** Actuator (`/actuator/health`, `/actuator/prometheus`), Micrometer, log JSON có `traceId`. Health check dùng luôn cho Docker/K8s.
