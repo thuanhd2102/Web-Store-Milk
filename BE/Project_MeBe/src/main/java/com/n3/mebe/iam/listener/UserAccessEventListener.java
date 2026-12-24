@@ -27,6 +27,7 @@ public class UserAccessEventListener {
                 userRoleService.requireCanDisable(event.userId());
                 authorityService.evictUser(event.userId());
             }
+            case CREDENTIALS_CHANGED -> userRoleService.requireCanChangeCredentials(event.userId());
         }
     }
 }

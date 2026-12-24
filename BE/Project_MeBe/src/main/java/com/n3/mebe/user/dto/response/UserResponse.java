@@ -21,7 +21,6 @@ public class UserResponse {
     private String lastName;
     private String username;
     private String email;
-    private String password;
     private UserRole role;
     private Date birthOfDate;
     private String phoneNumber;
