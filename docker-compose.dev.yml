@@ -1,0 +1,47 @@
+# Database và Redis cho máy dev (Docker Desktop hiện thành một nhóm "me-be").
+# Bật:  docker compose -f docker-compose.dev.yml --env-file BE/Project_MeBe/.env up -d --wait
+# Tắt:  docker compose -f docker-compose.dev.yml --env-file BE/Project_MeBe/.env stop
+# Máy mới: chạy một lần `docker volume create mebe-sqlserver-data` và `docker volume create mebe-redis-data`, rồi tạo database me_be_test.
+name: me-be
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: mebe-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Thiếu DB_PASSWORD, xem BE/Project_MeBe/.env.example}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" > /dev/null']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: mebe-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  # external: compose không bao giờ tự tạo lại hay xoá (kể cả `down -v`)
+  sqlserver-data:
+    external: true
+    name: mebe-sqlserver-data
+  redis-data:
+    external: true
+    name: mebe-redis-data
