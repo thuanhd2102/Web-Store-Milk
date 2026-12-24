@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import './PopupUpdateUser.css';
-import { Modal } from 'antd';
+import { Modal, notification } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
+import { errorMessage } from '../../../../service/errorMessage';
 import Successful from '../../../../components/popupSuccessful/Successful';
 
 const PopupUpdateUser = ({ show, handleClose, user_id }) => {
@@ -24,7 +25,9 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
     });
 
     useEffect(() => {
-        if (user_id) {
+        // Nạp lại mỗi lần mở để không giữ mật khẩu gõ dở của lần trước
+        if (show && user_id) {
+            setErrors({});
             meBeSrc.getUserById(user_id)
                 .then((res) => {
                     setUser(res.data);
@@ -32,7 +35,7 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                         firstName: res.data.firstName,
                         lastName: res.data.lastName,
                         email: res.data.email,
-                        password: res.data.password,
+                        password: '', // BE không trả mật khẩu; để trống = giữ nguyên
                         birthOfDate: formatDateToInput(res.data.birthOfDate),
                         phoneNumber: res.data.phoneNumber,
                         role: res.data.role,
@@ -42,7 +45,7 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                     console.log(err);
                 });
         }
-    }, [user_id]);
+    }, [show, user_id]);
     //-----End-----//
 
     /**
@@ -94,6 +97,9 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
         if (formData.point < 0) {
             newErrors.point = 'Điểm không thể âm';
         }
+        if (formData.password && formData.password.trim().length < 6) {
+            newErrors.password = 'Mật khẩu tối thiểu 6 ký tự';
+        }
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -122,7 +128,7 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                     window.location.reload();
                 }, 3000);
             }).catch((err) => {
-                console.log(err);
+                notification.error({ message: 'Không cập nhật được người dùng', description: errorMessage(err) });
             });
     };
     //-----End-----//
@@ -199,13 +205,16 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                     </div>
 
                     <div className="form-group password">
-                        <label htmlFor="password">Mật khẩu</label>
+                        <label htmlFor="password">Mật khẩu mới</label>
                         <input
                             type="password"
                             id="password"
                             value={formData.password}
                             onChange={handleChange}
+                            placeholder="Để trống nếu không đổi"
+                            autoComplete="new-password"
                         />
+                        {errors.password && <p className="error">{errors.password}</p>}
                     </div>
 
                     <div className="form-group role_point">
