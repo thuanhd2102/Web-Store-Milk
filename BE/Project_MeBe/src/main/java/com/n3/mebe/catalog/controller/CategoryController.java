@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
@@ -31,7 +32,7 @@ public class CategoryController {
 
     @PreAuthorize("hasAuthority('category:manage')")
     @PostMapping("/create_cate")
-    public ResponseEntity<?> createCategory(@RequestBody CategoryRequest request) {
+    public ResponseEntity<?> createCategory(@Valid @RequestBody CategoryRequest request) {
         boolean check = categoryService.createCategory(request);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -48,7 +49,7 @@ public class CategoryController {
 
     @PreAuthorize("hasAuthority('category:manage')")
     @PutMapping("/update_cate/cateId={id}")
-    public ResponseEntity<?> updateCategory(@PathVariable("id") int id, @RequestBody CategoryRequest request) {
+    public ResponseEntity<?> updateCategory(@PathVariable("id") int id, @Valid @RequestBody CategoryRequest request) {
         boolean check = categoryService.updateCategory(id,request);
         ResponseData responseData = new ResponseData();
         if (check) {

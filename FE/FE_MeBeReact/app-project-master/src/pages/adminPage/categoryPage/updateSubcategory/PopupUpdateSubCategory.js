@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import './PopupUpdateSubCategory.css';
 import { Modal } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
+import { errorMessage } from '../../../../service/errorMessage';
 import Successful from '../../../../components/popupSuccessful/Successful';
 import PopupError from '../../../../components/popupError/PopupError';
 
 const PopupUpdateSubCategory = ({ show, handleClose, subCategoryId, parentName }) => {
     const [showModalSuccess, setShowModalSuccess] = useState(false);
     const [showModalError, setShowModalError] = useState(false);
+    const [errorText, setErrorText] = useState('');
 
     const [formData, setFormData] = useState({
         img1: null,
@@ -76,6 +78,7 @@ const PopupUpdateSubCategory = ({ show, handleClose, subCategoryId, parentName }
         e.preventDefault();
 
         if (!formData.name || !formData.slug) {
+            setErrorText('Vui lòng nhập tên và slug');
             setShowModalError(true);
             setTimeout(() => setShowModalError(false), 3000);
             return;
@@ -101,7 +104,7 @@ const PopupUpdateSubCategory = ({ show, handleClose, subCategoryId, parentName }
                 }, 3000);
             })
             .catch((err) => {
-                console.log("Error updating subcategory: ", err);
+                setErrorText(errorMessage(err));
                 setShowModalError(true);
                 setTimeout(() => setShowModalError(false), 3000);
             });
@@ -126,7 +129,7 @@ const PopupUpdateSubCategory = ({ show, handleClose, subCategoryId, parentName }
     return (
         <Modal visible={show} onCancel={handleClose} footer={null} width={"auto"} centered>
             <Successful show={showModalSuccess} onHide={() => setShowModalSuccess(false)} message={`Cập nhật danh mục ${formData.name} thành công`} />
-            <PopupError show={showModalError} onHide={() => setShowModalError(false)} message={`Danh mục ${formData.name} đã tồn tại hoặc có lỗi xảy ra`} />
+            <PopupError show={showModalError} onHide={() => setShowModalError(false)} message={errorText} />
             <div className="admin-subCategory-update">
                 <h1>Cập nhật thông tin tiểu danh mục</h1>
                 <form onSubmit={handleSubmit}>

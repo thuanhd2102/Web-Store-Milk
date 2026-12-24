@@ -1,5 +1,6 @@
 package com.n3.mebe.iam.controller;
 
+import jakarta.validation.Valid;
 import com.n3.mebe.iam.dto.AuditResponse;
 import com.n3.mebe.iam.dto.PageResponse;
 import com.n3.mebe.iam.dto.PermissionGroupResponse;
@@ -57,13 +58,13 @@ public class IamAdminController {
     @PostMapping("/roles")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('iam:role:manage')")
-    public RoleResponse createRole(@RequestBody RoleRequest request) {
+    public RoleResponse createRole(@Valid @RequestBody RoleRequest request) {
         return roleService.create(request);
     }
 
     @PutMapping("/roles/{roleId}")
     @PreAuthorize("hasAuthority('iam:role:manage')")
-    public RoleResponse updateRole(@PathVariable int roleId, @RequestBody RoleRequest request) {
+    public RoleResponse updateRole(@PathVariable int roleId, @Valid @RequestBody RoleRequest request) {
         return roleService.update(roleId, request);
     }
 
@@ -89,7 +90,7 @@ public class IamAdminController {
 
     @PutMapping("/users/{userId}/roles")
     @PreAuthorize("hasAuthority('iam:user-role:assign')")
-    public UserRolesResponse setUserRoles(@PathVariable int userId, @RequestBody UserRolesRequest request) {
+    public UserRolesResponse setUserRoles(@PathVariable int userId, @Valid @RequestBody UserRolesRequest request) {
         return userRoleService.setRoles(userId, request.roleIds());
     }
 

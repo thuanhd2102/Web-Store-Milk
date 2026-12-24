@@ -1,6 +1,8 @@
 import "./AdminPage.css";
 import { useEffect, useState, useMemo } from "react";
 import { meBeSrc } from "../../../service/meBeSrc";
+import { errorMessage } from "../../../service/errorMessage";
+import { notification } from "antd";
 import Successful from "../../../components/popupSuccessful/Successful";
 import TrackingPopup from "../../trackingPopup/TrackingPopup";
 import RevenueChart from "../../../components/chart/chart";
@@ -64,7 +66,7 @@ export default function AdminPage() {
         console.log("Order status updated from AdminPage", res.data);
       })
       .catch((err) => {
-        console.log("Error updating order status from AdminPage", err);
+        notification.error({ message: "Không đổi được trạng thái đơn", description: errorMessage(err) });
       });
   }
   //-----End-----//

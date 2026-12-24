@@ -123,13 +123,13 @@ public class SubCategoryService implements ISubCategoryService {
         if (category != null){
 
             subCategory.setCategory(category);
-            if(subCategoryRepository.existsByName(request.getName())){
+            if(!request.getName().equals(subCategory.getName()) && subCategoryRepository.existsByName(request.getName())){
                 throw new AppException(ErrorCode.SUB_CATEGORY_NAME_EXIST);
             }else {
                 subCategory.setName(request.getName());
             }
 
-            if(subCategoryRepository.existsBySlug(request.getSlug())){
+            if(!request.getSlug().equals(subCategory.getSlug()) && subCategoryRepository.existsBySlug(request.getSlug())){
                 throw new AppException(ErrorCode.SUB_CATEGORY_SLUG_EXIST);
             }else {
                 subCategory.setSlug(request.getSlug());

@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -76,7 +78,36 @@ class AccountWebTest {
         when(userService.createUser(any())).thenReturn(true);
         when(mailService.sendMailCreateSuccess(any())).thenThrow(new MailSendException("smtp"));
 
-        mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"a@b.vn\"}"))
+        mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"firstName":"An","lastName":"Trần","username":"an","email":"a@b.vn","password":"123456",
+                         "birthOfDate":"02/01/2000","phoneNumber":"0901234567"}"""))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void signup_withBadData_reportsEachField_andCreatesNothing() throws Exception {
+        mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"firstName":" ","lastName":"Trần","username":"an","email":"sai","password":"123",
+                         "birthOfDate":"02/01/2999","phoneNumber":"09x"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.email").value("Email không hợp lệ"))
+                .andExpect(jsonPath("$.data.password").value("Mật khẩu phải có 6-72 ký tự"))
+                .andExpect(jsonPath("$.data.firstName").exists())
+                .andExpect(jsonPath("$.data.birthOfDate").exists())
+                .andExpect(jsonPath("$.data.phoneNumber").exists())
+                .andExpect(jsonPath("$.data.lastName").doesNotExist());
+        verify(userService, never()).createUser(any());
+    }
+
+    @Test
+    void badOrMissingRequestParam_is400_notServerError() throws Exception {
+        mvc.perform(post("/user/send_otp_mail").param("email", "sai"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Email không hợp lệ"))
+                .andExpect(jsonPath("$.data.email").value("Email không hợp lệ"));
+        mvc.perform(post("/user/send_otp_mail"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Dữ liệu gửi lên không hợp lệ"));
+        verify(mailService, never()).sendOtpCheckEmailExist(any());
     }
 }

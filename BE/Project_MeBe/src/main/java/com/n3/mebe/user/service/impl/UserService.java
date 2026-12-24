@@ -313,12 +313,14 @@ public class UserService implements IUserService {
         boolean check = false;
 
         User user = getUserById(id);
-        requireCanChangeCredentials(user, request.getEmail(), null);
+        String email = emailAfterUpdate(user, request.getEmail());
+        requireUnique(user, email, request.getPhoneNumber());
+        requireCanChangeCredentials(user, email, null);
 
         user.setAvatar(request.getAvatar());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
 
         user.setBirthOfDate(request.getBirthOfDate());
         user.setPhoneNumber(request.getPhoneNumber());
@@ -408,10 +410,12 @@ public class UserService implements IUserService {
 
         User user = getUserById(id);
         if(user != null){
-            requireCanChangeCredentials(user, request.getEmail(), request.getPassword());
+            String email = emailAfterUpdate(user, request.getEmail());
+            requireUnique(user, email, request.getPhoneNumber());
+            requireCanChangeCredentials(user, email, request.getPassword());
             user.setFirstName(request.getFirstName());
             user.setLastName(request.getLastName());
-            user.setEmail(request.getEmail());
+            user.setEmail(email);
 
             user.setBirthOfDate(request.getBirthOfDate());
             user.setPhoneNumber(request.getPhoneNumber());
@@ -487,6 +491,21 @@ public class UserService implements IUserService {
         publishAccessChanged(id, UserAccessChangedEvent.Change.DELETED, null);
         iUserRepository.deleteById(id);
     }// </editor-fold>
+
+    /** Bỏ trống email khi sửa = giữ email cũ. */
+    private static String emailAfterUpdate(User user, String email) {
+        return hasText(email) ? email : user.getEmail();
+    }
+
+    /** Email, số điện thoại mới không được trùng với người khác. */
+    private void requireUnique(User user, String email, String phone) {
+        if (hasText(email) && !email.equalsIgnoreCase(user.getEmail()) && iUserRepository.existsByEmail(email)) {
+            throw new AppException(ErrorCode.EMAIL_EXIST);
+        }
+        if (hasText(phone) && !phone.equals(user.getPhoneNumber()) && iUserRepository.existsByPhoneNumber(phone)) {
+            throw new AppException(ErrorCode.PHONE_NUMBER_EXIST);
+        }
+    }
 
     /** Có đổi email hoặc mật khẩu thì hỏi iam trước; không được phép thì listener ném lỗi. */
     private void requireCanChangeCredentials(User user, String newEmail, String newPassword) {

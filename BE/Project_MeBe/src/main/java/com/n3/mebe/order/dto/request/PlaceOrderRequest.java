@@ -1,8 +1,7 @@
 package com.n3.mebe.order.dto.request;
 
+import jakarta.validation.constraints.*;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
 import java.util.List;
@@ -26,8 +25,10 @@ public class PlaceOrderRequest {
     private int voucherId;
 
     @NotBlank(message = "INVALID_SHIP_ADDRESS")
+    @Size(max = 255, message = "Địa chỉ giao hàng tối đa 255 ký tự")
     private String shipAddress;
 
+    @Size(max = 200, message = "Ghi chú tối đa 200 ký tự")
     private String note;
 
     @NotEmpty(message = "INVALID_ORDER_ITEM")

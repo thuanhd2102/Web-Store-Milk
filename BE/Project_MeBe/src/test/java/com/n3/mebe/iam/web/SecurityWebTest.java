@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Không cần DB/Redis. ProductController có method package-private: kiểm tra luôn @PreAuthorize vẫn chặn được.
  */
 @WebMvcTest(controllers = {ProductController.class, IamAdminController.class, MeController.class})
-@Import({CustomFilterSecurity.class, JwtUtilHelper.class, AccessGuard.class})
+@Import({com.n3.mebe.shared.validation.JsonPart.class, CustomFilterSecurity.class, JwtUtilHelper.class, AccessGuard.class})
 @TestPropertySource(properties = "jwt.privateKey=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk=")
 class SecurityWebTest {
 

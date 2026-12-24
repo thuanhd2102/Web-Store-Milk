@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import "./UpdateProduct.css";
 import { meBeSrc } from "../../../../service/meBeSrc";
+import { errorMessage } from "../../../../service/errorMessage";
+import { notification } from "antd";
 import Successful from "../../../../components/popupSuccessful/Successful";
 import { Link } from "react-router-dom";
 
@@ -143,7 +145,7 @@ export default function UpdateProduct() {
                 console.log('Product updated successfully', res.data);
             })
             .catch((err) => {
-                console.error('Error updating product', err);
+                notification.error({ message: "Không cập nhật được sản phẩm", description: errorMessage(err) });
             });
     };
     //-----End-----//

@@ -4,11 +4,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n3.mebe.catalog.dto.request.CategoryRequest;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.request.SubCategoryRequest;
 import com.n3.mebe.shared.dto.ResponseData;
+import com.n3.mebe.shared.validation.JsonPart;
 import com.n3.mebe.catalog.dto.response.CategoryResponse;
 import com.n3.mebe.catalog.dto.response.SubCategoryResponse;
 import com.n3.mebe.catalog.service.ISubCategoryService;
@@ -19,7 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -28,6 +27,7 @@ import java.util.List;
 public class SubCategoryController  {
 
     private final ISubCategoryService subCategoryService;
+    private final JsonPart jsonPart;
 
 
     @PreAuthorize("hasAuthority('category:manage')")
@@ -37,13 +37,7 @@ public class SubCategoryController  {
             @RequestPart( value ="img2" , required = false) MultipartFile img2,
             @RequestPart("requestJson") String requestJson) {
 
-        ObjectMapper objectMapper = new ObjectMapper();
-        SubCategoryRequest subCategoryRequest;
-        try {
-            subCategoryRequest = objectMapper.readValue(requestJson, SubCategoryRequest.class);
-        } catch (IOException e) {
-            return new ResponseEntity<>("Invalid SubCate JSON", HttpStatus.BAD_REQUEST);
-        }
+        SubCategoryRequest subCategoryRequest = jsonPart.read(requestJson, SubCategoryRequest.class);
         boolean check = subCategoryService.createSubCategory(img1, img2, subCategoryRequest);
         ResponseData responseData = new ResponseData();
         if (check) {
@@ -66,13 +60,7 @@ public class SubCategoryController  {
             @RequestPart( value ="img2" , required = false ) MultipartFile img2,
             @RequestPart("requestJson") String requestJson) {
 
-        ObjectMapper objectMapper = new ObjectMapper();
-        SubCategoryRequest subCategoryRequest;
-        try {
-            subCategoryRequest = objectMapper.readValue(requestJson, SubCategoryRequest.class);
-        } catch (IOException e) {
-            return new ResponseEntity<>("Invalid SubCate JSON", HttpStatus.BAD_REQUEST);
-        }
+        SubCategoryRequest subCategoryRequest = jsonPart.read(requestJson, SubCategoryRequest.class);
         boolean check = subCategoryService.updateSubCategory(subId,img1, img2, subCategoryRequest);
         ResponseData responseData = new ResponseData();
         if (check) {

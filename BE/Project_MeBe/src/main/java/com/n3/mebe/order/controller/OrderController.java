@@ -110,28 +110,28 @@ public class OrderController {
     // Update order by id
     @PreAuthorize("hasAuthority('order:update')")
     @PutMapping("/update/orId={id}")
-    public OrderResponse updateOrder(@PathVariable("id") int orId, @RequestBody OrderRequest orderRequest) {
+    public OrderResponse updateOrder(@PathVariable("id") int orId, @Valid @RequestBody OrderRequest orderRequest) {
         return orderService.updateOrder(orId, orderRequest);
     }
 
     // Update order by id
     @PreAuthorize("hasAuthority('order:refund')")
     @PutMapping("/refund")
-    public OrderResponse refundOrder(@RequestBody OrderRefundRequest request) {
+    public OrderResponse refundOrder(@Valid @RequestBody OrderRefundRequest request) {
         return orderService.refundOrder(request);
     }
 
     // Cancel order by id
     @PreAuthorize("@access.can('order:cancel', 'order', #id)")
     @PutMapping("/cancel/orId={id}")
-    public String cancelOrder(@PathVariable("id") int id, @RequestBody CancelOrderRequest request) {
+    public String cancelOrder(@PathVariable("id") int id, @Valid @RequestBody CancelOrderRequest request) {
         return orderService.cancelOrder(id, request);
     }
 
     // Cancel order by id
     @PreAuthorize("hasAuthority('order:update')")
     @PutMapping("/status")
-    public String setStatusOrder(@RequestBody OrderStatusRequest request) {
+    public String setStatusOrder(@Valid @RequestBody OrderStatusRequest request) {
         return orderService.setStatusOrder(request);
     }
 

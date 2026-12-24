@@ -2,6 +2,8 @@ import { Modal } from "react-bootstrap";
 import React, { useState } from "react";
 import "./TrackingCancel.css";
 import { meBeSrc } from "../../service/meBeSrc";
+import { errorMessage } from "../../service/errorMessage";
+import { notification } from "antd";
 
 const TrackingCancel = ({ show, handleClose, order_id }) => {
     const [selectedReason, setSelectedReason] = useState('');
@@ -24,7 +26,7 @@ const TrackingCancel = ({ show, handleClose, order_id }) => {
                     handleClose();
                     window.location.reload();
                 }).catch((err) => {
-                    console.error('Error canceling order', err);
+                    notification.error({ message: "Không huỷ được đơn", description: errorMessage(err) });
                 });
         } else {
             alert('Please select a reason for cancellation.');

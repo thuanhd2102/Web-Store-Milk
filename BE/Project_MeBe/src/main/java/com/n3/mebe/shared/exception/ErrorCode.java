@@ -82,6 +82,9 @@ public enum ErrorCode {
     LOGIN_FAILED(1063, "Tên đăng nhập hoặc mật khẩu không đúng!", HttpStatus.UNAUTHORIZED),
     OLD_PASSWORD_INCORRECT(1064, "Mật khẩu cũ không khớp"),
 
+    INVALID_REQUEST(1066, "Dữ liệu gửi lên không hợp lệ"),
+    PRODUCT_SAVE_FAILED(1067, "Không lưu được sản phẩm, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

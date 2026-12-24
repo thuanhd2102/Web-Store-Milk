@@ -15,6 +15,7 @@ import com.n3.mebe.voucher.service.IVoucherService;
 import com.n3.mebe.voucher.service.VoucherDiscount;
 import com.n3.mebe.shared.util.DataUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -151,7 +152,7 @@ public class VoucherService implements IVoucherService {
         Voucher voucher = new Voucher();
 
         //Nếu code bằng null thì tự tạo mã rồi add vào request để save
-        if(request.getCode() == null){
+        if(!StringUtils.hasText(request.getCode())){
             String code;
             do {
                 code = DataUtils.generateCode(10);
@@ -188,14 +189,14 @@ public class VoucherService implements IVoucherService {
 
         if(voucher != null){
             //Nếu code bằng null thì tự tạo mã rồi add vào request để save
-            if(request.getCode() == null){
+            if(!StringUtils.hasText(request.getCode())){
                 String code;
                 do {
                     code = DataUtils.generateCode(10);
                 } while (iVoucherRepository.existsByVoucherCode(code));
                 request.setCode(code);
             }else {
-                if(iVoucherRepository.existsByVoucherCode(request.getCode())){
+                if(!request.getCode().equals(voucher.getVoucherCode()) && iVoucherRepository.existsByVoucherCode(request.getCode())){
                     throw new AppException(ErrorCode.VOUCHER_CODE_EXIST);
                 }
             }

@@ -88,6 +88,14 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## A6 — Kiểm tra dữ liệu đầu vào — branch `feature/input-validation`
+
+- Mọi `@RequestBody` có `@Valid` (`RequestRulesTest` chặn quên). Quy tắc dùng chung ở `shared/validation/Rules`; phần JSON trong request multipart đọc qua `JsonPart`.
+- Dữ liệu sai: 400, `message` = các lỗi gộp lại, `data` = `{trường: lỗi}`. FE lấy bằng `errorMessage(err)` / `fieldErrors(err)`.
+- Sửa user: bỏ trống email = giữ nguyên; email/số điện thoại trùng người khác báo lỗi rõ (trước là 500).
+- Sửa địa chỉ, tiểu danh mục, voucher mà giữ nguyên tên/mã không còn bị báo "đã tồn tại" (so nhầm với chính nó).
+- Lưu sản phẩm thất bại (vd. lỗi tải ảnh) trả 500 kèm thông báo; trước đây trả 200 nên FE báo thành công.
+
 ## Không lộ mật khẩu người dùng — branch `fix/user-password-leak`
 
 - Bỏ `password` (bcrypt) khỏi response của user, đơn hàng và wishlist. `ResponseSecretsTest` chặn thêm lại.
@@ -174,7 +182,6 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
   - ~~OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.~~ → đã sửa.
   - `@CrossOrigin("*")` ở mọi controller.
 - **Phase 1 / JPA:** `@Data` trên entity có quan hệ 2 chiều; `User` EAGER 3 collection; `Order` EAGER orderDetails; N+1 trong ReviewService/UserService; `deleteProduct` set status nhưng không save.
-- **Bug nhỏ còn lại:** `AddressService.updateAddress` vòng lặp so sánh sai biến.
 
 ## Việc tiếp theo (gợi ý)
 

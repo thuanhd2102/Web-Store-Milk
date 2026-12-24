@@ -1,5 +1,6 @@
 package com.n3.mebe.wishlist.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ public class WishListController {
      */
     @PreAuthorize("@access.isSelfOr(#wishListRequest.userId, 'user:update:all')")
     @PostMapping("/create")
-    String createWishList(@RequestBody WishListRequest wishListRequest) {
+    String createWishList(@Valid @RequestBody WishListRequest wishListRequest) {
         String msg;
         
         if (wishListService.addWishList(wishListRequest)) {

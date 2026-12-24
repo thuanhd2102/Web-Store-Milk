@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import './PopupUpdateUser.css';
 import { Modal, notification } from 'antd';
 import { meBeSrc } from '../../../../service/meBeSrc';
-import { errorMessage } from '../../../../service/errorMessage';
+import { errorMessage, fieldErrors } from '../../../../service/errorMessage';
 import Successful from '../../../../components/popupSuccessful/Successful';
 
 const PopupUpdateUser = ({ show, handleClose, user_id }) => {
@@ -128,6 +128,7 @@ const PopupUpdateUser = ({ show, handleClose, user_id }) => {
                     window.location.reload();
                 }, 3000);
             }).catch((err) => {
+                setErrors(fieldErrors(err));
                 notification.error({ message: 'Không cập nhật được người dùng', description: errorMessage(err) });
             });
     };
