@@ -75,3 +75,12 @@
 
 
 # Web-Store-Milk
+
+## Database và Redis cho máy dev
+
+Cả hai nằm trong nhóm `me-be` trên Docker Desktop, bật/tắt chung một nút. Hoặc dùng lệnh:
+
+```
+docker compose -f docker-compose.dev.yml --env-file BE/Project_MeBe/.env up -d --wait
+docker compose -f docker-compose.dev.yml --env-file BE/Project_MeBe/.env stop
+```
