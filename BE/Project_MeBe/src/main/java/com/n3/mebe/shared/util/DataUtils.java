@@ -5,8 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.Random;
+
 
 public class DataUtils {
 
@@ -28,7 +29,7 @@ public class DataUtils {
     public static String generateTempPwd(int length) {
         String numbers = "0123456789";
         char otp[] = new char[length];
-        Random getOtpNum = new Random();
+        SecureRandom getOtpNum = new SecureRandom();
         for (int i = 0; i < length; i++) {
             otp[i] = numbers.charAt(getOtpNum.nextInt(numbers.length()));
         }
@@ -42,7 +43,7 @@ public class DataUtils {
     public static String generateCode(int length) {
         String characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
         char otp[] = new char[length];
-        Random getOtpNum = new Random();
+        SecureRandom getOtpNum = new SecureRandom();
         for (int i = 0; i < length; i++) {
             otp[i] = characters.charAt(getOtpNum.nextInt(characters.length()));
         }

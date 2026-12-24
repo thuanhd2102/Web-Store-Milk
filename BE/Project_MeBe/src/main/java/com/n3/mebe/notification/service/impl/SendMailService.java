@@ -2,6 +2,7 @@ package com.n3.mebe.notification.service.impl;
 
 import lombok.RequiredArgsConstructor;
 
+import com.n3.mebe.auth.service.impl.OtpService;
 import com.n3.mebe.notification.dto.GmailSendResponse;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.user.entity.User;
@@ -38,6 +39,8 @@ public class SendMailService implements ISendMailService {
 
     private final StringRedisTemplate stringRedisTemplate;
 
+    private final OtpService otpService;
+
     private final IOrderRepository orderRepository;
 
     // <editor-fold default state="collapsed" desc="create Send Email Forgot">
@@ -50,7 +53,7 @@ public class SendMailService implements ISendMailService {
             response.setTo(user.getEmail());
             response.setSubject(ConstEmail.SEND_MAIL_SUBJECT.CLIENT_REGISTER);
 
-            String password = DataUtils.generateTempPwd(6);
+            String password = DataUtils.generateTempPwd(10);
             PasswordEncoder encoder = new BCryptPasswordEncoder();
             String encodedPassword = encoder.encode(password);
             user.setPassword(encodedPassword);
@@ -64,9 +67,8 @@ public class SendMailService implements ISendMailService {
             props.put("password", password);
             response.setProps(props);
 
-            // Lưu thông tin thanh toán vào Redis
-            String passwordKey = "password:" + password;
-            stringRedisTemplate.opsForValue().set(passwordKey, password, 15, TimeUnit.MINUTES);
+            // Đánh dấu mật khẩu tạm của user này còn hạn (không lưu mật khẩu vào Redis)
+            stringRedisTemplate.opsForValue().set(UserService.TEMP_PASSWORD_KEY + user.getUserId(), "1", 15, TimeUnit.MINUTES);
 
 
             mailService.sendHtmlMail(response, ConstEmail.TEMPLATE_FILE_NAME.CLIENT_REGISTER);
@@ -187,14 +189,15 @@ public class SendMailService implements ISendMailService {
                 throw new AppException(ErrorCode.EMAIL_HAVE_ACCOUNT);
             }
 
-            // Tạo mật khẩu tạm thời (OTP) gồm 6 ký tự
-            String OTP = DataUtils.generateTempPwd(6);
+            if (order == null) {
+                return false; // email chưa từng mua hàng
+            }
+
+            // OTP gồm 6 số, lưu Redis theo email
+            String OTP = otpService.issue(email);
 
             // Chuẩn bị dòng tiêu đề email OTP
             String OTP_SEND = OTP + " " + ConstEmail.SEND_MAIL_SUBJECT.OTP_SEND;
-
-            // Tạo khóa Redis để lưu trữ OTP
-            String OTPKey = "OTP:" + OTP;
 
             response.setTo(order.getEmail());
             response.setSubject(OTP_SEND);
@@ -203,38 +206,18 @@ public class SendMailService implements ISendMailService {
             props.put("OTP", OTP);
             response.setProps(props);
 
-            // Lưu OTP vào Redis với thời gian tồn tại (TTL) là 1 phút
-            stringRedisTemplate.opsForValue().set(OTPKey, OTP, 1, TimeUnit.MINUTES);
-
-            mailService.sendHtmlMail(response, ConstEmail.TEMPLATE_FILE_NAME.OTP_SEND);
+            try {
+                mailService.sendHtmlMail(response, ConstEmail.TEMPLATE_FILE_NAME.OTP_SEND);
+            } catch (MessagingException | RuntimeException e) {
+                otpService.discard(email);
+                throw e;
+            }
             return true;
         } catch (MessagingException exp){
             exp.printStackTrace();
         }
         return false;
     }// </editor-fold>
-
-
-    // Method to check OTP
-    @Override
-    public boolean checkOtp(String otp) {
-        String OTPKey = "OTP:" + otp;
-        String storedOtp = stringRedisTemplate.opsForValue().get(OTPKey);
-
-        if (storedOtp != null && storedOtp.equals(otp)) {
-            invalidateOtp(otp);
-            return true;
-        } else {
-            return false;
-        }
-    }
-
-    // Optional: Method to invalidate OTP
-    @Override
-    public void invalidateOtp(String identifier) {
-        String otpKey = "OTP:" + identifier;
-        stringRedisTemplate.delete(otpKey);
-    }
 
 
     // <editor-fold default state="collapsed" desc="send Mail Create Success">

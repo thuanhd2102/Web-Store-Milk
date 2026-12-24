@@ -88,6 +88,14 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
 - Còn lại: FE chưa dùng `/api/v1/me/permissions` và chưa có trang quản trị phân quyền; endpoint GET `check_email`, `check_email_guest`, `/wishlist/productId=` vẫn chỉ cần đăng nhập; OTP chưa gắn email (A4); refresh token (A4).
 
+## A4 (một phần) — OTP gắn với email — branch `fix/otp-email-bound`
+
+- `OtpService`: khoá Redis theo email (`otp:code:{email}`), sống 5 phút, sai quá 5 lần thì phải xin mã mới, mỗi email xin 1 mã/phút. Trước đây khoá là chính mã OTP nên nhập trúng mã của bất kỳ ai cũng qua.
+- `POST /user/check_otp` cần thêm `email`. `GET /user/check_email_guest` và `POST /user/signup_guest` chỉ chạy khi email vừa xác minh OTP (trong 15 phút); `signup_guest` giờ có lưu email.
+- `GET /user/check_email` cần quyền `user:read:all` (trước đây ai đăng nhập cũng tra được thông tin người khác).
+- Quên mật khẩu: mật khẩu tạm 10 số, Redis chỉ đánh dấu còn hạn theo userId (`password:reset:{id}`), không lưu mật khẩu. OTP/mật khẩu tạm sinh bằng `SecureRandom`.
+- Còn lại của A4: refresh token, lấy userId từ JWT, mật khẩu tạm hết hạn vẫn đăng nhập được (chỉ không đổi mật khẩu được).
+
 ## Khách vãng lai đặt hàng — branch `fix/guest-checkout`
 
 - `POST /order/create_cod` và `/api/payment/create` bị chặn 401 ở tầng URL dù `@PreAuthorize` cho phép guest → đã mở. Chưa đăng nhập mà gửi `userId` vẫn 401.
@@ -137,7 +145,7 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
   - ~~`/user/signup` bị chặn~~ → đã sửa (permit POST signup, signup_guest, send_otp_mail, check_otp).
   - ~~`VNPayService` không kiểm tra chữ ký `vnp_SecureHash`~~ → đã sửa ở A5.
   - ~~Giá/tổng tiền đơn hàng lấy từ client~~ → Sprint 1: server tự tính.
-  - OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.
+  - ~~OTP/mật khẩu tạm lưu Redis với key = chính giá trị OTP (`OTP:123456`) → không gắn với email/user.~~ → đã sửa.
   - `@CrossOrigin("*")` ở mọi controller.
 - **Phase 1 / JPA:** `@Data` trên entity có quan hệ 2 chiều; `User` EAGER 3 collection; `Order` EAGER orderDetails; N+1 trong ReviewService/UserService; `deleteProduct` set status nhưng không save.
 - **Bug nhỏ còn lại:** `AddressService.updateAddress` vòng lặp so sánh sai biến.
