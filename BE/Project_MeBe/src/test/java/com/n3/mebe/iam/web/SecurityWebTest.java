@@ -18,7 +18,7 @@ import com.n3.mebe.shared.security.ResolvedAccess;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -50,13 +50,13 @@ class SecurityWebTest {
     @Autowired MockMvc mvc;
     @Autowired JwtUtilHelper jwt;
 
-    @MockBean AuthorityResolver authorityResolver;
-    @MockBean CustomUserDetailService userDetailService;
-    @MockBean IProductService productService;
-    @MockBean RoleService roleService;
-    @MockBean UserRoleService userRoleService;
-    @MockBean IamQueryService queryService;
-    @MockBean org.springframework.data.redis.core.StringRedisTemplate redis; // RateLimitInterceptor cần, test không dùng
+    @MockitoBean AuthorityResolver authorityResolver;
+    @MockitoBean CustomUserDetailService userDetailService;
+    @MockitoBean IProductService productService;
+    @MockitoBean RoleService roleService;
+    @MockitoBean UserRoleService userRoleService;
+    @MockitoBean IamQueryService queryService;
+    @MockitoBean org.springframework.data.redis.core.StringRedisTemplate redis; // RateLimitInterceptor cần, test không dùng
 
     private String tokenFor(int userId, String... authorities) {
         when(authorityResolver.resolve(userId)).thenReturn(new ResolvedAccess(true, "user" + userId, Set.of(authorities)));

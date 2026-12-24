@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -40,13 +40,13 @@ class AccountWebTest {
 
     @Autowired MockMvc mvc;
 
-    @MockBean ILoginService loginService;
-    @MockBean IUserService userService;
-    @MockBean ISendMailService mailService;
-    @MockBean OtpService otpService;
-    @MockBean AuthorityResolver authorityResolver;
-    @MockBean CustomUserDetailService userDetailService;
-    @MockBean StringRedisTemplate redis;
+    @MockitoBean ILoginService loginService;
+    @MockitoBean IUserService userService;
+    @MockitoBean ISendMailService mailService;
+    @MockitoBean OtpService otpService;
+    @MockitoBean AuthorityResolver authorityResolver;
+    @MockitoBean CustomUserDetailService userDetailService;
+    @MockitoBean StringRedisTemplate redis;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
