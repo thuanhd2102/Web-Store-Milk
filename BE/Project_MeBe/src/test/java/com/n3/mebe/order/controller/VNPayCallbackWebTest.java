@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -43,16 +43,16 @@ class VNPayCallbackWebTest {
 
     @Autowired MockMvc mvc;
 
-    @MockBean VNPayCheckoutService checkout;
-    @MockBean com.n3.mebe.order.service.impl.CodCheckoutService codCheckout;
-    @MockBean com.n3.mebe.shared.idempotency.IdempotencyTokenFactory idempotency;
-    @MockBean VNPayService vnPayService;
-    @MockBean IOrderService orderService;
-    @MockBean IOrderDetailsService orderDetailsService;
-    @MockBean IOrderPricingService pricingService;
-    @MockBean AuthorityResolver authorityResolver;
-    @MockBean CustomUserDetailService userDetailService;
-    @MockBean org.springframework.data.redis.core.StringRedisTemplate redis;
+    @MockitoBean VNPayCheckoutService checkout;
+    @MockitoBean com.n3.mebe.order.service.impl.CodCheckoutService codCheckout;
+    @MockitoBean com.n3.mebe.shared.idempotency.IdempotencyTokenFactory idempotency;
+    @MockitoBean VNPayService vnPayService;
+    @MockitoBean IOrderService orderService;
+    @MockitoBean IOrderDetailsService orderDetailsService;
+    @MockitoBean IOrderPricingService pricingService;
+    @MockitoBean AuthorityResolver authorityResolver;
+    @MockitoBean CustomUserDetailService userDetailService;
+    @MockitoBean org.springframework.data.redis.core.StringRedisTemplate redis;
 
     @org.junit.jupiter.api.BeforeEach
     @SuppressWarnings("unchecked")

@@ -81,7 +81,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(value = HandlerMethodValidationException.class)
     ResponseEntity<ApiResponse<Object>> handleMethodValidation(HandlerMethodValidationException e) {
         Map<String, String> errors = new TreeMap<>();
-        e.getAllValidationResults().forEach(r -> r.getResolvableErrors().forEach(x -> addError(errors,
+        e.getParameterValidationResults().forEach(r -> r.getResolvableErrors().forEach(x -> addError(errors,
                 x instanceof FieldError f ? f.getField() : r.getMethodParameter().getParameterName(), x.getDefaultMessage())));
         return invalid(errors);
     }
