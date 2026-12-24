@@ -138,6 +138,43 @@ class UserRoleServiceTest {
     }
 
     @Test
+    void rolesOfManyUsers_includesUsersWithoutRole() {
+        when(userRoleRepository.findByUserIds(any())).thenReturn(List.of(link(5, member), link(5, staff)));
+
+        var result = service.getRolesOf(List.of(5, 6));
+
+        assertThat(result.get(0).roles()).extracting("code").containsExactly("STAFF", "MEMBER");
+        assertThat(result.get(1).userId()).isEqualTo(6);
+        assertThat(result.get(1).roles()).isEmpty();
+    }
+
+    @Test
+    void disablingSuperAdmin_requiresSuperAdminActor() {
+        loginAs(2, "user:ban");
+        when(userRoleRepository.findByUserId(1)).thenReturn(List.of(link(1, superAdmin)));
+
+        assertThatThrownBy(() -> service.requireCanDisable(1))
+                .hasMessage(ErrorCode.PERMISSION_ESCALATION.getMessage());
+    }
+
+    @Test
+    void disablingLastSuperAdmin_isBlocked_butAllowedWhenAnotherExists() {
+        loginAs(1, IamAuthorityService.SUPER_ADMIN_AUTHORITY);
+        when(userRoleRepository.findByUserId(1)).thenReturn(List.of(link(1, superAdmin)));
+        when(userRoleRepository.countActiveSuperAdminsExcept(1, UserStatus.BANNED)).thenReturn(0L, 1L);
+
+        assertThatThrownBy(() -> service.requireCanDisable(1)).hasMessage(ErrorCode.LAST_SUPER_ADMIN.getMessage());
+        service.requireCanDisable(1);
+    }
+
+    @Test
+    void disablingNormalUser_isAllowed() {
+        loginAs(2, "user:ban");
+        when(userRoleRepository.findByUserId(5)).thenReturn(List.of(link(5, member)));
+        service.requireCanDisable(5);
+    }
+
+    @Test
     void newUser_getsDefaultRoleFromLegacyColumn_withoutActorChecks() {
         // Đăng ký tài khoản: không có ai đăng nhập
         when(userRoleRepository.existsByIdUserId(9)).thenReturn(false);

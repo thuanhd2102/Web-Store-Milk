@@ -23,7 +23,10 @@ public class UserAccessEventListener {
         switch (event.change()) {
             case CREATED -> userRoleService.assignDefaultIfMissing(event.userId(), event.legacyRole());
             case ROLE_CHANGED -> userRoleService.syncFromLegacy(event.userId(), event.legacyRole());
-            case STATUS_CHANGED, DELETED -> authorityService.evictUser(event.userId());
+            case STATUS_CHANGED, DELETED -> {
+                userRoleService.requireCanDisable(event.userId());
+                authorityService.evictUser(event.userId());
+            }
         }
     }
 }

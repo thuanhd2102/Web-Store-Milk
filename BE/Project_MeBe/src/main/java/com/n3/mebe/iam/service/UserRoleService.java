@@ -45,6 +45,30 @@ public class UserRoleService {
         return toResponse(userId, userRoleRepository.findByUserId(userId).stream().map(IamUserRole::getRole).toList());
     }
 
+    /** Role của nhiều user một lượt (cho trang danh sách). User không có role thì trả danh sách rỗng. */
+    @Transactional(readOnly = true)
+    public List<UserRolesResponse> getRolesOf(Collection<Integer> userIds) {
+        Set<Integer> ids = new TreeSet<>(userIds);
+        if (ids.isEmpty()) return List.of();
+        Map<Integer, List<IamRole>> byUser = userRoleRepository.findByUserIds(ids).stream()
+                .collect(Collectors.groupingBy(l -> l.getId().getUserId(),
+                        Collectors.mapping(IamUserRole::getRole, Collectors.toList())));
+        return ids.stream().map(id -> toResponse(id, byUser.getOrDefault(id, List.of()))).toList();
+    }
+
+    /**
+     * Gọi khi user bị khoá/mở khoá/xoá: chỉ super admin mới được đụng tới super admin,
+     * và luôn phải còn ít nhất một super admin khác đang hoạt động.
+     */
+    @Transactional(readOnly = true)
+    public void requireCanDisable(int userId) {
+        if (userRoleRepository.findByUserId(userId).stream().noneMatch(l -> l.getRole().isSuperAdmin())) return;
+        if (!guard.actorIsSuperAdmin()) throw new AppException(ErrorCode.PERMISSION_ESCALATION);
+        if (userRoleRepository.countActiveSuperAdminsExcept(userId, UserStatus.BANNED) == 0) {
+            throw new AppException(ErrorCode.LAST_SUPER_ADMIN);
+        }
+    }
+
     /** API quản trị: thay toàn bộ role của user. */
     @Transactional
     public UserRolesResponse setRoles(int userId, Collection<Integer> roleIds) {
