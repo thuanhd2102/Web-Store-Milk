@@ -118,6 +118,10 @@ export const meBeSrc = {
         return https.put(`/user/update/${user_id}`, data);
     },
 
+    getOrdersOfUser: (userId) => {
+        return https.get(`/order/userId=${userId}`);
+    },
+
     getTrackingOrder: (userId) => {
         return https.get(`/user/tracking/${userId}`);
     },

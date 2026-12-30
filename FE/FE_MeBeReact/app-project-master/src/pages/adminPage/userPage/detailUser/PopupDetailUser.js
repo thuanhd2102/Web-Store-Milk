@@ -25,8 +25,13 @@ const PopupDetailUser = ({ show, handleClose, user_id, roles }) => {
                         birthOfDate: formatDateToInput(userData.birthOfDate)
                     });
                     setDefaultAddress(defaultAddr || {});
-                    setOrders(userData.order || []);
                 }).catch((err) => {
+                    console.log(err);
+                });
+            setOrders([]);
+            meBeSrc.getOrdersOfUser(user_id)
+                .then((res) => setOrders(res.data))
+                .catch((err) => {
                     console.log(err);
                 });
         }
