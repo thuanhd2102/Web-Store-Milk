@@ -12,6 +12,7 @@ public class OrderDetailsResponse {
     private int odId;
 
     private OrderResponse order;
+    /** Tên, ảnh là của lúc mua; các trường còn lại là của sản phẩm hiện tại. */
     private ProductSummaryResponse product;
     private int quantity;
     private BigDecimal price;

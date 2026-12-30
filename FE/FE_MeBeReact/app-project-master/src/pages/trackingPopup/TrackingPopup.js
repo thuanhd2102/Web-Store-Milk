@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Modal } from "antd";
 import "./TrackingPopup.css";
 import { meBeSrc } from "../../service/meBeSrc";
+import { formatVnd, paidPrice } from "../../service/orderMoney";
 
 const TrackingPopup = ({ show, handleClose, orderId }) => {
 
@@ -25,7 +26,7 @@ const TrackingPopup = ({ show, handleClose, orderId }) => {
      * Get order details
      */
     const orderDate = orderDetails[0]?.order?.createdAt ? new Date(orderDetails[0]?.order?.createdAt).toLocaleDateString('en-GB') : "";
-    const totalPrice = orderDetails.reduce((total, item) => total + item.salePrice * item.quantity, 0).toLocaleString();
+    const order = orderDetails[0]?.order;
     const orderCode = orderDetails[0]?.order?.orderCode;
     const userName = `${orderDetails[0]?.order?.firstName} ${orderDetails[0]?.order?.lastName}`;
     const phoneNumber = orderDetails[0]?.order?.phoneNumber;
@@ -62,15 +63,21 @@ const TrackingPopup = ({ show, handleClose, orderId }) => {
                                 </div>
                             </div>
                             <div className="right">
-                                <p style={{ textAlign: "end" }}>{item.salePrice.toLocaleString()}đ</p>
+                                <p style={{ textAlign: "end" }}>{formatVnd(paidPrice(item))}</p>
                             </div>
                         </div>
                     ))}
                 </div>
+                {order?.discountAmount > 0 && (
+                    <p style={{ textAlign: "end" }}>
+                        Tiền hàng {formatVnd(order.subtotal)}, giảm {formatVnd(order.discountAmount)}
+                        {order.voucherCode && ` (${order.voucherCode})`}
+                    </p>
+                )}
                 <div className="total">
                     <span>Tổng: </span>
                     <span style={{ fontSize: "22px", color: "red" }}>
-                        {totalPrice}đ
+                        {formatVnd(order?.totalAmount)}
                     </span>
                 </div>
                 <div className="btn">

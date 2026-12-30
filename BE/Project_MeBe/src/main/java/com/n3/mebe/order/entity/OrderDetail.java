@@ -30,11 +30,18 @@ public class OrderDetail {
     @JoinColumn(name = "product_id")
     private Product product;
 
+    /** Tên và ảnh LÚC MUA. Admin sửa sản phẩm về sau thì đơn cũ không đổi. */
+    @Column(name = "product_name", nullable = false)
+    private String productName;
+
+    @Column(name = "product_image")
+    private String productImage;
+
     private int quantity;
 
     private BigDecimal price;
 
-    @JoinColumn(name = "sale_price")
+    @Column(name = "sale_price")
     private BigDecimal salePrice;
 
 }

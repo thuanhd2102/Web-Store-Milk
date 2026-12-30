@@ -64,6 +64,19 @@ public class Order {
     @Column(name = "total_amount")
     BigDecimal totalAmount;
 
+    /** Tiền hàng lúc mua. totalAmount = subtotal - discountAmount + shippingFee. Null: đơn cũ không rõ số. */
+    BigDecimal subtotal;
+
+    @Column(name = "discount_amount")
+    BigDecimal discountAmount;
+
+    @Column(name = "shipping_fee")
+    BigDecimal shippingFee;
+
+    /** Mã voucher lúc mua, giữ nguyên dù voucher bị sửa. */
+    @Column(name = "voucher_code")
+    String voucherCode;
+
     @Column(name = "order_type")
     @Convert(converter = PaymentMethod.JpaConverter.class)
     PaymentMethod orderType;

@@ -85,11 +85,11 @@
         <ul th:each="detail : ${orderDetails}">
             <li>
                 <div class="product-info">
-                    <img th:src="${detail.product.images}" alt="Product Image"/>
+                    <img th:src="${detail.productImage}" alt="Product Image"/>
                     <div>
-                        <p th:text="${'Sản phẩm: ' + detail.product.name}"></p>
+                        <p th:text="${'Sản phẩm: ' + detail.productName}"></p>
                         <p th:text="${'Số lượng: ' + detail.quantity}"></p>
-                        <p th:text="${'Giá: ' + #numbers.formatDecimal(detail.price, 0, 0)}"></p>
+                        <p th:text="${'Giá: ' + #numbers.formatDecimal(detail.salePrice != null and detail.salePrice > 0 ? detail.salePrice : detail.price, 0, 0)}"></p>
                     </div>
                 </div>
             </li>
