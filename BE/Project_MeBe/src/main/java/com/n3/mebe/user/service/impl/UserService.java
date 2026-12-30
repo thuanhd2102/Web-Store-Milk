@@ -337,19 +337,10 @@ public class UserService implements IUserService {
     // <editor-fold default state="collapsed" desc="Set Avatar">
     @Override
     public boolean setAvatar(int id, MultipartFile file) {
-        boolean check = false;
-        String folder = "Avatar User";
-
-        String urlAvatar = cloudinaryService.saveFileToFolder(file , folder);
-        if(urlAvatar != null){
-            User user = getUserById(id);
-
-            user.setAvatar(urlAvatar);
-            iUserRepository.save(user);
-            check = true;
-        }
-
-        return check;
+        User user = getUserById(id);
+        user.setAvatar(cloudinaryService.saveFileToFolder(file, "Avatar User"));
+        iUserRepository.save(user);
+        return true;
     }// </editor-fold>
 
     // <editor-fold default state="collapsed" desc="Update Guest To User">

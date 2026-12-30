@@ -5,12 +5,15 @@ import com.n3.mebe.catalog.service.IProductService;
 import com.n3.mebe.inventory.service.IStockService;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
+import com.n3.mebe.order.dto.request.OrderRefundRequest;
+import com.n3.mebe.order.dto.request.OrderStatusRequest;
 import com.n3.mebe.order.dto.request.OrderUserCreateRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.entity.OrderDetail;
 import com.n3.mebe.order.entity.OrderStatus;
 import com.n3.mebe.order.event.OrderPlacedEvent;
+import com.n3.mebe.order.mapper.OrderMapper;
 import com.n3.mebe.order.repository.IOrderDetailsRepository;
 import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.IOrderPricingService;
@@ -29,6 +32,7 @@ import com.n3.mebe.user.service.IUserService;
 import com.n3.mebe.voucher.entity.Voucher;
 import com.n3.mebe.voucher.service.IVoucherService;
 import com.n3.mebe.voucher.service.VoucherDiscount;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -48,6 +52,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -71,6 +76,8 @@ class OrderServiceTest {
     private IOrderPricingService pricingService;
     @Mock
     private IVoucherService voucherService;
+    @Mock
+    private OrderMapper orderMapper;
     @Mock
     private IUserService userService;
     @Mock
@@ -210,6 +217,118 @@ class OrderServiceTest {
                 .isEqualTo(ErrorCode.ORDER_NOT_CANCEL);
         verify(orderRepository, never()).save(any());
         verify(stockService, never()).returnSale(any(), any(), any());
+    }
+
+    // ---------- setStatusOrder / refundOrder ----------
+
+    /** Chọn "Đã hủy" ở trang admin cũng phải trả hàng về kho như API huỷ. */
+    @Test
+    void setStatus_cancelled_restocksEvenWhenShipping() {
+        Order order = soldOrder(OrderStatus.SHIPPING);
+        Payment payment = new Payment();
+        when(paymentRepository.findByOrderOrderId(ORDER_ID)).thenReturn(payment);
+
+        orderService.setStatusOrder(statusRequest(OrderStatus.CANCELLED));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(stockService).returnSale(3, Map.of(10, 2), "ABC");
+    }
+
+    @Test
+    void setStatus_closedOrderCannotMove() {
+        for (OrderStatus closed : List.of(OrderStatus.CANCELLED, OrderStatus.DELIVERED, OrderStatus.REFUNDED)) {
+            when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(closed)));
+            for (OrderStatus next : OrderStatus.values()) {
+                if (next == closed) continue;
+                assertError(() -> orderService.setStatusOrder(statusRequest(next)), ErrorCode.ORDER_STATUS_NOT_ALLOWED);
+            }
+        }
+        verify(orderRepository, never()).save(any());
+        verify(stockService, never()).returnSale(any(), any(), any());
+    }
+
+    @Test
+    void setStatus_sameStatusAgain_changesNothing() {
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OrderStatus.CANCELLED)));
+
+        orderService.setStatusOrder(statusRequest(OrderStatus.CANCELLED));
+
+        verify(stockService, never()).returnSale(any(), any(), any());
+    }
+
+    @Test
+    void setStatus_refundNeedsItsOwnApi() {
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OrderStatus.SHIPPING)));
+        assertError(() -> orderService.setStatusOrder(statusRequest(OrderStatus.REFUNDED)), ErrorCode.ORDER_STATUS_NOT_ALLOWED);
+    }
+
+    @Test
+    void setStatus_delivered_marksPaid() {
+        Order order = order(OrderStatus.SHIPPING);
+        Payment payment = new Payment();
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderOrderId(ORDER_ID)).thenReturn(payment);
+
+        orderService.setStatusOrder(statusRequest(OrderStatus.DELIVERED));
+
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        verify(stockService, never()).returnSale(any(), any(), any());
+    }
+
+    @Test
+    void refund_returnsSoldGoods_andKeepsTotal() {
+        Order order = soldOrder(OrderStatus.DELIVERED);
+        order.setTotalAmount(new BigDecimal("150000"));
+        when(orderRepository.findByOrderCode("ABC")).thenReturn(order);
+
+        orderService.refundOrder(refundRequest());
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("150000");
+        verify(stockService).returnSale(3, Map.of(10, 2), "ABC");
+        verify(orderDetailsRepository, never()).save(any());
+    }
+
+    @Test
+    void refund_onlyDeliveredOrders() {
+        when(orderRepository.findByOrderCode("ABC")).thenReturn(order(OrderStatus.SHIPPING));
+        assertError(() -> orderService.refundOrder(refundRequest()), ErrorCode.ORDER_NOT_REFUNDABLE);
+        verify(stockService, never()).returnSale(any(), any(), any());
+    }
+
+    private static OrderRefundRequest refundRequest() {
+        OrderRefundRequest request = new OrderRefundRequest();
+        request.setOrderCode("ABC");
+        return request;
+    }
+
+    private static OrderStatusRequest statusRequest(OrderStatus status) {
+        OrderStatusRequest request = new OrderStatusRequest();
+        request.setOrderId(ORDER_ID);
+        request.setStatus(status);
+        return request;
+    }
+
+    /** Đơn ABC xuất 2 sản phẩm 10 từ kho 3. */
+    private Order soldOrder(OrderStatus status) {
+        Order order = order(status);
+        order.setWarehouseId(3);
+        order.setOrderCode("ABC");
+        Product product = new Product();
+        product.setProductId(10);
+        OrderDetail detail = new OrderDetail();
+        detail.setProduct(product);
+        detail.setQuantity(2);
+        lenient().when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(orderDetailsRepository.findByOrderOrderId(ORDER_ID)).thenReturn(List.of(detail));
+        return order;
+    }
+
+    private static void assertError(ThrowingCallable call, ErrorCode code) {
+        assertThatThrownBy(call).isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(code);
     }
 
     @Test

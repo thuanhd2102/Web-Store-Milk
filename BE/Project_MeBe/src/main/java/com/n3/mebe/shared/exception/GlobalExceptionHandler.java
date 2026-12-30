@@ -3,7 +3,9 @@ package com.n3.mebe.shared.exception;
 
 import com.n3.mebe.shared.dto.ApiResponse;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -27,11 +29,14 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+@Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(value = RuntimeException.class)
-    ResponseEntity<ApiResponse<Object>> handleRuntimeException(RuntimeException e) {
+    ResponseEntity<ApiResponse<Object>> handleRuntimeException(RuntimeException e, HttpServletRequest request) {
+        // Client chỉ nhận thông báo chung, nên đây là dấu vết duy nhất. Không ghi query string: có thể chứa OTP, token
+        log.error("Lỗi chưa xử lý ở {} {}", request.getMethod(), request.getRequestURI(), e);
         ApiResponse<Object> apiResponse = ApiResponse.builder()
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .message(ErrorCode.UNCATEGORIZED_EXCEPTION.getMessage())

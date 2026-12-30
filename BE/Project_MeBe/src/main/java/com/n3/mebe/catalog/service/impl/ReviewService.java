@@ -1,133 +1,74 @@
 package com.n3.mebe.catalog.service.impl;
 
-import com.n3.mebe.user.mapper.UserMapper;
-import lombok.RequiredArgsConstructor;
-
-import com.n3.mebe.user.service.impl.UserService;
-
 import com.n3.mebe.catalog.dto.request.ReviewRequest;
 import com.n3.mebe.catalog.dto.response.ReviewResponse;
-import com.n3.mebe.user.dto.response.UserResponse;
 import com.n3.mebe.catalog.entity.Review;
-import com.n3.mebe.shared.exception.AppException;
-import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.catalog.mapper.ReviewMapper;
 import com.n3.mebe.catalog.repository.IReviewRepository;
+import com.n3.mebe.catalog.service.IProductService;
 import com.n3.mebe.catalog.service.IReviewService;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
+import com.n3.mebe.user.service.IUserService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+/** Luôn trả DTO: trả thẳng entity thì JSON kéo theo cả User, có hash mật khẩu. */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ReviewService implements IReviewService {
 
     private final IReviewRepository reviewRepository;
 
-    private final UserService userService;
+    private final IUserService userService;
 
-    private final ProductService productService;
+    private final IProductService productService;
 
     private final ReviewMapper reviewMapper;
 
-    private final UserMapper userMapper;
-
-
     @Override
-    public Review getReview(int id) {
-        return reviewRepository.findById(id).orElseThrow(
-                () -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
-    }
-
-    /**
-     *  Request from Client
-     *
-     */
-
-
-    // <editor-fold default state="collapsed" desc="Create Review">
-    @Override
-    public Review addReview(ReviewRequest request) {
+    @Transactional
+    public ReviewResponse addReview(ReviewRequest request) {
         Review review = new Review();
-
         review.setUser(userService.getUserById(request.getUserId()));
         review.setProduct(productService.getProductById(request.getProductId()));
         review.setRate(request.getRate());
         review.setComment(request.getComment());
-
-        Date now =new Date();
+        Date now = new Date();
         review.setCreateAt(now);
         review.setUpdateAt(now);
+        return reviewMapper.toResponse(reviewRepository.save(review));
+    }
 
-        return reviewRepository.save(review);
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="Update Review">
     @Override
-    public Review updateReview(int id, ReviewRequest request) {
-        Review review = getReview(id);
-
+    @Transactional
+    public ReviewResponse updateReview(int id, ReviewRequest request) {
+        Review review = reviewRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
         review.setRate(request.getRate());
         review.setComment(request.getComment());
+        review.setUpdateAt(new Date());
+        return reviewMapper.toResponse(reviewRepository.save(review));
+    }
 
-        Date now =new Date();
-
-        review.setUpdateAt(now);
-
-
-        return reviewRepository.save(review);
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="Delete Review">
     @Override
+    @Transactional
     public void deleteReview(int id) {
         reviewRepository.deleteById(id);
-    }// </editor-fold>
+    }
 
-
-    /**
-     *  Response from Client
-     *
-     */
-
-
-    // <editor-fold default state="collapsed" desc="Get Review By ID">
-    @Override
-    public ReviewResponse getReviewResponse(int id) {
-        Review review = getReview(id);
-        UserResponse userResponse = userMapper.toUserResponse(review.getUser());
-        return reviewMapper.toResponse(review, userResponse);
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="Get Review By UserID">
     @Override
     public List<ReviewResponse> getReviewResponseByUserId(int userId) {
-        List<Review> list = reviewRepository.findByUserUserId(userId);
-        // Cùng một user cho mọi review -> map 1 lần thay vì query lại trong vòng lặp
-        UserResponse response = list.isEmpty() ? null : userMapper.toUserResponse(list.get(0).getUser());
+        return reviewRepository.findByUserUserId(userId).stream().map(reviewMapper::toResponse).toList();
+    }
 
-        List<ReviewResponse> reviewResponseList = new ArrayList<>();
-        for (Review review : list) {
-            reviewResponseList.add(reviewMapper.toResponse(review, response));
-        }
-
-        return reviewResponseList;
-    }// </editor-fold>
-
-
-    // <editor-fold default state="collapsed" desc="Get Review By UserID">
     @Override
-    public List<ReviewResponse> getReviewResponseByProductId(int prId) {
-        List<Review> list = reviewRepository.findByProductProductId(prId);
-
-        List<ReviewResponse> reviewResponseList = new ArrayList<>();
-        for (Review review : list) {
-            UserResponse response = userMapper.toUserResponse(review.getUser());
-            reviewResponseList.add(reviewMapper.toResponse(review, response));
-        }
-
-        return reviewResponseList;
-    }// </editor-fold>
+    public List<ReviewResponse> getReviewResponseByProductId(int productId) {
+        return reviewRepository.findByProductProductId(productId).stream().map(reviewMapper::toResponse).toList();
+    }
 }

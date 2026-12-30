@@ -1,35 +1,29 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.order.dto.request.UpdateOrderRequest;
+import com.n3.mebe.order.entity.Order;
+import com.n3.mebe.order.entity.OrderDetail;
 import com.n3.mebe.order.entity.OrderStatus;
+import com.n3.mebe.order.repository.IOrderDetailsRepository;
+import com.n3.mebe.order.repository.IOrderRepository;
+import com.n3.mebe.payment.entity.Payment;
+import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.repository.IPaymentRepository;
+import com.n3.mebe.user.entity.User;
 import com.n3.mebe.payment.entity.PaymentStatus;
 import lombok.RequiredArgsConstructor;
 
 
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
-import com.n3.mebe.order.dto.request.OrderRequest;
 import com.n3.mebe.order.dto.request.OrderStatusRequest;
-import com.n3.mebe.order.dto.request.OrderDetailsRequest;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.dto.response.OrderUserResponse;
-import com.n3.mebe.user.entity.*;
-import com.n3.mebe.catalog.entity.*;
-import com.n3.mebe.order.entity.*;
-import com.n3.mebe.payment.entity.*;
-import com.n3.mebe.voucher.entity.*;
-import com.n3.mebe.wishlist.entity.*;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.order.mapper.OrderMapper;
 import com.n3.mebe.user.mapper.UserMapper;
-import com.n3.mebe.user.repository.*;
-import com.n3.mebe.catalog.repository.*;
-import com.n3.mebe.order.repository.*;
-import com.n3.mebe.payment.repository.*;
-import com.n3.mebe.voucher.repository.*;
-import com.n3.mebe.wishlist.repository.*;
 import com.n3.mebe.order.dto.request.OrderUserCreateRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.event.OrderPlacedEvent;
@@ -40,7 +34,6 @@ import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.service.IPaymentService;
-import com.n3.mebe.catalog.service.IProductService;
 import com.n3.mebe.inventory.service.IStockService;
 import com.n3.mebe.user.service.IUserService;
 import com.n3.mebe.voucher.service.IVoucherService;
@@ -71,13 +64,7 @@ public class OrderService implements IOrderService {
 
     private final IOrderDetailsRepository orderDetailsRepository;
 
-    private final IAddressRepository addressRepository;
-
-    private final IUserRepository iUserRepository;
-
     private final IUserService userService;
-
-    private final IProductService productService;
 
     private final IStockService stockService;
 
@@ -88,8 +75,6 @@ public class OrderService implements IOrderService {
     private final ApplicationEventPublisher eventPublisher;
 
     private final IPaymentService paymentService;
-
-    private final IProductRepository productRepository;
 
     private final IPaymentRepository paymentRepository;
 
@@ -109,43 +94,31 @@ public class OrderService implements IOrderService {
         return order.getUser() != null ? userMapper.toOrderUserResponse(order.getUser()) : null;
     }
 
-    // <editor-fold default state="collapsed" desc="save OrderDetails">
-    private void saveOrderDetails(List<OrderDetailsRequest> items, Order order) {
-        for (OrderDetailsRequest item : items) {
-            OrderDetail orderDetail = new OrderDetail();
-            orderDetail.setOrder(order);
-
-            Product product = productService.getProductById(item.getProductId());
-            //cộng số lượng đã bán
-            int totalSold = product.getTotalSold() + item.getQuantity();
-            product.setTotalSold(totalSold);
-            productRepository.save(product);
-
-            orderDetail.setProduct(product);
-            orderDetail.setQuantity(item.getQuantity());
-            orderDetail.setPrice(item.getPrice());
-            orderDetail.setSalePrice(item.getSalePrice());
-            orderDetailsRepository.save(orderDetail);
-        }
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="save Guess User Address">
-    private void saveGuessUserAddress(OrderRequest orderRequest, User user) {
-        Address address = new Address();
-        address.setUser(user);
-        address.setTitle("Address");
-        address.setAddress(orderRequest.getGuest().getAddress());
-        addressRepository.save(address); // Save Address for guess user
-    }// </editor-fold>
-
-    // <editor-fold default state="collapsed" desc="cancelOrderDetails">
-    private void cancelOrderDetails(Order order, List<OrderDetail> items) {
+    /** Hàng của đơn về lại đúng kho đã xuất; số đã bán giảm theo. */
+    private void restock(Order order) {
         Map<Integer, Integer> quantities = new TreeMap<>();
-        items.forEach(item -> quantities.merge(item.getProduct().getProductId(), item.getQuantity(), Integer::sum));
+        orderDetailsRepository.findByOrderOrderId(order.getOrderId()).forEach(item ->
+                quantities.merge(item.getProduct().getProductId(), item.getQuantity(), Integer::sum));
         stockService.returnSale(order.getWarehouseId(), quantities, order.getOrderCode());
-    }// </editor-fold>
+    }
 
+    private void setPaymentStatus(Order order, PaymentStatus status) {
+        Payment payment = paymentRepository.findByOrderOrderId(order.getOrderId());
+        // Vài đơn cũ không có dòng thanh toán
+        if (payment != null) {
+            payment.setPaymentStatus(status);
+            paymentRepository.save(payment);
+        }
+    }
 
+    /** Mọi đường huỷ đơn đều qua đây: huỷ mà không trả hàng về kho thì tồn sai. */
+    private void close(Order order, OrderStatus closed) {
+        restock(order);
+        setPaymentStatus(order, PaymentStatus.CANCELLED);
+        order.setStatus(closed);
+        order.setUpdatedAt(new Date());
+        orderRepository.save(order);
+    }
 
     /**
      *  Request from Client
@@ -262,37 +235,20 @@ public class OrderService implements IOrderService {
     // <editor-fold default state="collapsed" desc="Update Orders">
     @Override
     @Transactional
-    public OrderResponse updateOrder(int orId, OrderRequest orderRequest) {
+    public OrderResponse updateOrder(int orId, UpdateOrderRequest request) {
         Order order = getOrder(orId);
-
-        // Guest: không tạo User mới (trước đây tạo User chưa lưu -> lỗi TransientPropertyValueException),
-        // thông tin người nhận được lưu thẳng trên Order giống như createOrder
-        if (orderRequest.getGuest() != null) {
-            order.setUser(null);
-            order.setFirstName(orderRequest.getGuest().getFirstName());
-            order.setLastName(orderRequest.getGuest().getLastName());
-            order.setEmail(orderRequest.getGuest().getEmail());
-            order.setPhoneNumber(orderRequest.getGuest().getPhoneNumber());
-        } else {
-            order.setUser(userService.getUserById(orderRequest.getUserId()));
+        if (order.getStatus() == null || !order.getStatus().isOpen()) {
+            throw new AppException(ErrorCode.ORDER_NOT_EDITABLE);
         }
-        //   order.setVoucher(); --> chua them vao
-
-        order.setStatus(orderRequest.getStatus());
-        order.setShipAddress(orderRequest.getShipAddress());
-        order.setTotalAmount(orderRequest.getTotalAmount());
-        order.setOrderType(orderRequest.getOrderType());
-        order.setPaymentStatus(orderRequest.getPaymentStatus());
-        order.setNote(orderRequest.getNote());
-
-        Date now = new Date();
-        order.setUpdatedAt(now);
-
+        order.setShipAddress(request.getShipAddress());
+        order.setNote(request.getNote());
+        order.setUpdatedAt(new Date());
         Order saved = orderRepository.save(order);
         return orderMapper.toResponse(saved, resolveOrderUser(saved));
     }// </editor-fold>
 
     // <editor-fold default state="collapsed" desc="refund Orders">
+    /** Khách trả lại cả đơn đã giao: hàng về kho, tổng tiền trên đơn giữ nguyên để đối soát. */
     @Override
     @Transactional
     public OrderResponse refundOrder(OrderRefundRequest request) {
@@ -300,82 +256,54 @@ public class OrderService implements IOrderService {
         if (order == null) {
             throw new AppException(ErrorCode.ORDER_NO_EXIST);
         }
-
-
-        //   order.setVoucher(); --> chua them vao
-        order.setStatus(OrderStatus.REFUNDED);
-
-        order.setTotalAmount(request.getTotalAmount());
-
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new AppException(ErrorCode.ORDER_NOT_REFUNDABLE);
+        }
+        order.setPaymentStatus(PaymentStatus.CANCELLED);
         order.setNote(request.getNote());
-
-        Date now = new Date();
-        order.setUpdatedAt(now);
-        saveOrderDetails(request.getOrderDetails() , order);
-        Order saved = orderRepository.save(order);
-        return orderMapper.toResponse(saved, resolveOrderUser(saved));
+        close(order, OrderStatus.REFUNDED);
+        return orderMapper.toResponse(order, resolveOrderUser(order));
     }// </editor-fold>
 
     // <editor-fold default state="collapsed" desc="Cancel Order">
+    /** Khách tự huỷ, chỉ khi hàng chưa giao đi. */
     @Override
     @Transactional
     public String cancelOrder(int orderId, CancelOrderRequest request) {
         Order order = getOrder(orderId);
-        OrderStatus status = order.getStatus();
-        String msg = "";
-
-        // Chỉ cho phép hủy đơn hàng khi đơn hàng đang ở trạng thái "Chờ xác nhận", "Đang được xử lý" hoặc "Đang thanh toán"
-        if (!CANCELLABLE_STATUSES.contains(status)) {
+        if (!CANCELLABLE_STATUSES.contains(order.getStatus())) {
             throw new AppException(ErrorCode.ORDER_NOT_CANCEL);
-        }else {
-            msg = "Hủy thành công";
-            order.setStatus(OrderStatus.CANCELLED);
-            Payment payment = paymentRepository.findByOrderOrderId(orderId);
-            payment.setPaymentStatus(PaymentStatus.CANCELLED);
-            paymentRepository.save(payment);
-            order.setNote(request.getNote());
-            List<OrderDetail> orderDetails = orderDetailsRepository.findByOrderOrderId(orderId);
-
-
-            cancelOrderDetails(order, orderDetails);
-            Date now = new Date();
-            order.setUpdatedAt(now);
-
-            orderRepository.save(order);
         }
-        return msg;
+        order.setNote(request.getNote());
+        close(order, OrderStatus.CANCELLED);
+        return "Hủy thành công";
     }
     // </editor-fold>
 
-
-    @Override
-    public void deleteOrder(String orderId) {
-    }
-
     // <editor-fold default state="collapsed" desc="set Status Order">
     @Override
+    @Transactional
     public String setStatusOrder(OrderStatusRequest request) {
-       Order order = getOrder(request.getOrderId());
-       String msg = "";
-       if (order.getStatus() == null) {
-           return "Update Status không thành công";
-       }
-
-       // Nếu set status là đa giao thì cập nhập thanh toán thành công
-        if (request.getStatus() == OrderStatus.DELIVERED) {
-            order.setStatus(request.getStatus());
-            order.setPaymentStatus(PaymentStatus.PAID);
-            order.setUpdatedAt( new Date());
-            Payment payment = paymentRepository.findByOrderOrderId(request.getOrderId());
-            payment.setPaymentStatus(PaymentStatus.PAID);
-            paymentRepository.save(payment);
-        }else {
-            order.setStatus(request.getStatus());
+        Order order = getOrder(request.getOrderId());
+        OrderStatus next = request.getStatus();
+        if (order.getStatus() != next) {
+            if (order.getStatus() == null || !order.getStatus().canChangeTo(next)) {
+                throw new AppException(ErrorCode.ORDER_STATUS_NOT_ALLOWED);
+            }
+            if (next == OrderStatus.CANCELLED) {
+                close(order, next);
+            } else {
+                if (next == OrderStatus.DELIVERED) {
+                    // Giao xong nghĩa là đã thu tiền (COD)
+                    order.setPaymentStatus(PaymentStatus.PAID);
+                    setPaymentStatus(order, PaymentStatus.PAID);
+                }
+                order.setStatus(next);
+                order.setUpdatedAt(new Date());
+                orderRepository.save(order);
+            }
         }
-
-       orderRepository.save(order);
-
-       return "Update status " + request.getStatus().getLabel() + " thành công";
+        return "Update status " + next.getLabel() + " thành công";
     }// </editor-fold>
 
 

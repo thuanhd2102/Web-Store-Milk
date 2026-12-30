@@ -36,6 +36,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProductService implements IProductService {
 
+    private static final String IMAGE_FOLDER = "Product";
+
     private final IProductRepository productRepository;
 
     private final ICloudinaryService cloudinaryService;
@@ -91,11 +93,8 @@ public class ProductService implements IProductService {
     @Transactional
     public boolean createProduct(MultipartFile file, ProductRequest request) {
         SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
-        String imageUrl = upload(file);
-        if (imageUrl == null) return false;
-
         Product product = new Product();
-        product.setImages(imageUrl);
+        product.setImages(cloudinaryService.saveFileToFolder(file, IMAGE_FOLDER));
         product.setSubCategory(subCategory);
         productMapper.applyRequestToProduct(request, product);
         product.setTotalSold(request.getTotalSold());
@@ -120,9 +119,7 @@ public class ProductService implements IProductService {
                 orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NO_EXIST));
         SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
         if (file != null) {
-            String imageUrl = upload(file);
-            if (imageUrl == null) return false;
-            product.setImages(imageUrl);
+            product.setImages(cloudinaryService.saveFileToFolder(file, IMAGE_FOLDER));
         }
         product.setSubCategory(subCategory);
         productMapper.applyRequestToProduct(request, product);
@@ -136,15 +133,6 @@ public class ProductService implements IProductService {
     private static ProductStatus statusFor(ProductStatus requested, int quantity) {
         if (requested == ProductStatus.DISCONTINUED) return requested;
         return quantity > 0 ? ProductStatus.IN_STOCK : ProductStatus.OUT_OF_STOCK;
-    }
-
-    private String upload(MultipartFile file) {
-        try {
-            return cloudinaryService.saveFileToFolder(file, "Product");
-        } catch (Exception e) {
-            log.error("Không tải được ảnh sản phẩm", e);
-            return null;
-        }
     }
 
     // <editor-fold default state="collapsed" desc="Set Status Product">

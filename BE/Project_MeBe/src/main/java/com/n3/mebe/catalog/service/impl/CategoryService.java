@@ -91,6 +91,9 @@ public class CategoryService implements ICategoryService {
     @Override
     public CategoryResponse getCategoryBySlug(String slug) {
         Category category = icategoryRepository.findBySlug(slug);
+        if (category == null) {
+            throw new AppException(ErrorCode.CATEGORY_NO_EXIST);
+        }
         return categoryMapper.toResponse(category);
     } //</editor-fold>
 
