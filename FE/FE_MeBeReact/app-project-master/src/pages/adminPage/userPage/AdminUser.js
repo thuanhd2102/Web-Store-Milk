@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import "./AdminUser.css";
 import { meBeSrc } from "../../../service/meBeSrc";
 import Pagination from '../../../components/pagination/Pagination';
+import { usePagedList } from "../../../components/pagination/usePagedList";
 import PopupAddUser from "./addUser/PopupAddUser";
 import PopupUpdateUser from "./updateUser/PopupUpdateUser";
 import PopupDetailUser from "./detailUser/PopupDetailUser";
@@ -21,53 +22,9 @@ export default function AdminUser() {
   const [rolesByUser, setRolesByUser] = useState({});
   const [assigningUser, setAssigningUser] = useState(null);
 
-  /**
-   * Get list user from backend
-   */
-  const [users, setUsers] = useState([]);
-  useEffect(() => {
-    meBeSrc.getListUser()
-      .then((res) => {
-        setUsers(res.data);
-        console.log(res.data);
-      }).catch((err) => {
-        console.log(err);
-      });
-  }, []);
-  //------End------//
-
-
-  /**
-   * Search user by name
-   */
-  const [searchTerm, setSearchTerm] = useState("");
-
-  useEffect(() => {
-    if (searchTerm) {
-      meBeSrc.getSearchUserByName(searchTerm)
-        .then((res) => {
-          setUsers(res.data);
-          console.log(res.data);
-        })
-        .catch((err) => {
-          console.log("Error fetching users", err);
-        });
-    } else {
-      meBeSrc.getListUser()
-        .then((res) => {
-          setUsers(res.data);
-        })
-        .catch((err) => {
-          console.log("Error fetching users", err);
-        });
-    }
-  }, [searchTerm]);
-
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-  };
-  //------End------//
-
+  const {
+    items: users, setItems: setUsers, totalPages, currentPage, setCurrentPage, searchTerm, setSearchTerm,
+  } = usePagedList(meBeSrc.getUserPage, 10);
 
   /**
    * Handle change status of user
@@ -108,18 +65,8 @@ export default function AdminUser() {
   };
   //------End------//
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const usersPerPage = 10;
-
-  const handlePageChange = (pageNumber) => {
-    setCurrentPage(pageNumber);
-  };
-
-  const currentUsers = users.slice((currentPage - 1) * usersPerPage, currentPage * usersPerPage);
-  const totalPages = Math.ceil(users.length / usersPerPage);
-
   // Vai trò thật nằm ở module phân quyền, lấy theo từng trang
-  const visibleIds = currentUsers.map((user) => user.id).join(",");
+  const visibleIds = users.map((user) => user.id).join(",");
   useEffect(() => {
     if (!canReadRoles || !visibleIds) return;
     iamService.getRolesOfUsers(visibleIds)
@@ -158,7 +105,7 @@ export default function AdminUser() {
           <button className="btn-add_user" onClick={() => setShowAddUser(true)}> + Thêm người dùng mới</button>
         ) : <span />}
         <div className="admin-user_search">
-          <input type="text" className="admin-user_searchinput" placeholder="Nhập tên người dùng cần tìm" onChange={handleSearchChange} value={searchTerm} />
+          <input type="text" className="admin-user_searchinput" placeholder="Nhập tên hoặc email" onChange={(event) => setSearchTerm(event.target.value)} value={searchTerm} />
           <i id="search" className="fa-solid fa-magnifying-glass"></i>
         </div>
       </div>
@@ -177,7 +124,7 @@ export default function AdminUser() {
             </tr>
           </thead>
           <tbody>
-            {currentUsers.map((user, index) => (
+            {users.map((user, index) => (
               <tr key={user.id}>
                 <td>{user.id}</td>
                 <td>{user.firstName} {user.lastName}</td>
@@ -225,7 +172,7 @@ export default function AdminUser() {
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
-        onPageChange={handlePageChange}
+        onPageChange={setCurrentPage}
       />
     </div>
   );

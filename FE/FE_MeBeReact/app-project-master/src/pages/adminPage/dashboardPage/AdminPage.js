@@ -32,16 +32,13 @@ export default function AdminPage() {
   //-----End-----//
 
   /**
-   * Get product API
+   * Number of products
    */
-  const [product, setProduct] = useState([]);
+  const [productCount, setProductCount] = useState(0);
 
   useEffect(() => {
-    meBeSrc.getProduct()
-      .then((res) => {
-        const productData = res.data;
-        setProduct(productData);
-      })
+    meBeSrc.getProductPage(0, 1)
+      .then((res) => setProductCount(res.data.totalItems))
       .catch((err) => {
         console.log("Error fetching product", err);
       });
@@ -72,23 +69,16 @@ export default function AdminPage() {
   //-----End-----//
 
   /**
-   * Get API to get user
+   * Three newest members
    */
   const [newUsers, setNewUsers] = useState([]);
   useEffect(() => {
-    meBeSrc.getListUser()
-      .then((res) => {
-        const userData = res.data;
-        setNewUsers(userData);
-      })
+    meBeSrc.getUserPage(0, 3, "", "member")
+      .then((res) => setNewUsers(res.data.items))
       .catch((err) => {
         console.log("Error fetching user", err);
       });
   }, []);
-
-  const sortUsers = newUsers.sort((a, b) => new Date(b.createAt) - new Date(a.createAt));
-  const filterNewUsers = () => sortUsers.filter((user) => user.role === "member").slice(0, 3);
-  console.log(filterNewUsers());
   //-----End-----//
 
   /**
@@ -239,7 +229,7 @@ export default function AdminPage() {
                   <div className="row no-gutters align-items-center">
                     <div className="col-auto">
                       <div className="h5 mb-0 mr-3 font-weight-bold text-gray-800">
-                        {product.length}
+                        {productCount}
                       </div>
                     </div>
                   </div>
@@ -314,7 +304,7 @@ export default function AdminPage() {
 
         <div className="newuser-container">
           <h4>Khách hàng mới</h4>
-          {filterNewUsers().map((user) => (
+          {newUsers.map((user) => (
             <div className="newuser" key={user.id}>
               <img src={user.avatar} className="avt-user" style={{ height: "50px", width: "50px" }} alt="user avatar" />
               <div className="info-newuser">

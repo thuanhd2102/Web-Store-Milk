@@ -1,61 +1,15 @@
 import { Link } from "react-router-dom";
 import "./AdminProduct.css";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { meBeSrc } from "../../../service/meBeSrc";
 import Pagination from "../../../components/pagination/Pagination";
+import { usePagedList } from "../../../components/pagination/usePagedList";
 import PopupDeleteProduct from "./deleteProduct/PopupDeleteProduct";
 
 export default function AdminProduct() {
-  const normalizeProducts = (payload) => {
-    if (Array.isArray(payload)) return payload;
-    if (Array.isArray(payload?.data)) return payload.data;
-    if (Array.isArray(payload?.content)) return payload.content;
-    return [];
-  };
-
-  /**
-   * Call API to get products
-   */
-  const [products, setProducts] = useState([]);
-  useEffect(() => {
-    meBeSrc.getProduct()
-      .then((res) => {
-        setProducts(normalizeProducts(res.data));
-      })
-  }, []);
-  //-----End-----//
-
-
-  /**
-     * Search Product
-     */
-  const [searchTerm, setSearchTerm] = useState("");
-
-  useEffect(() => {
-    if (searchTerm) {
-      meBeSrc.getProductBySearch(searchTerm)
-        .then((res) => {
-          setProducts(normalizeProducts(res.data));
-        })
-        .catch((err) => {
-          console.log("Error fetching product", err);
-        });
-    } else {
-      meBeSrc.getProduct()
-        .then((res) => {
-          setProducts(normalizeProducts(res.data));
-        })
-        .catch((err) => {
-          console.log("Error fetching product", err);
-        });
-    }
-  }, [searchTerm]);
-
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-  };
-  //-----End-----//
-
+  const {
+    items: currentProducts, totalPages, currentPage, setCurrentPage, searchTerm, setSearchTerm,
+  } = usePagedList(meBeSrc.getProductPage, 15);
 
   /**
    * Handle Delete Product Id
@@ -70,22 +24,6 @@ export default function AdminProduct() {
   //-----End-----//
 
 
-  /**
-  * Pagination
-  */
-  const [currentPage, setCurrentPage] = useState(1);
-  const productsPerPage = 15;
-
-  const handlePageChange = (pageNumber) => {
-    setCurrentPage(pageNumber);
-  };
-
-  const productList = Array.isArray(products) ? products : [];
-  const currentProducts = productList.slice((currentPage - 1) * productsPerPage, currentPage * productsPerPage);
-  const totalPages = Math.ceil(productList.length / productsPerPage);
-  //-----End-----//
-
-
   return (
     <div className="admin-product">
       <PopupDeleteProduct show={showModalDelete} handleClose={() => setShowModalDelete(false)} productId={activeProductId} />
@@ -97,7 +35,7 @@ export default function AdminProduct() {
           <button className="btn-add_product"> + Thêm sản phẩm mới</button>
         </Link>
         <div className="admin-product_search">
-          <input type="text" className="admin-product_searchinput" placeholder="Nhập sản phẩm cần tìm" onChange={handleSearchChange} value={searchTerm} />
+          <input type="text" className="admin-product_searchinput" placeholder="Nhập sản phẩm cần tìm" onChange={(event) => setSearchTerm(event.target.value)} value={searchTerm} />
           <i id="search" className="fa-solid fa-magnifying-glass"></i>
         </div>
       </div>
@@ -155,7 +93,7 @@ export default function AdminProduct() {
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
-        onPageChange={handlePageChange}
+        onPageChange={setCurrentPage}
       />
     </div>
   );
