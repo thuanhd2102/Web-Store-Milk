@@ -1,5 +1,6 @@
 package com.n3.mebe.user.controller;
 
+import com.n3.mebe.shared.dto.PageResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.n3.mebe.user.entity.UserRole;
@@ -153,6 +154,15 @@ public class UserController {
     @GetMapping("/list")
     public List<UserResponse> getUserList() {
         return userService.getAllUser();
+    }
+
+    @PreAuthorize("hasAuthority('user:read:all')")
+    @GetMapping("/page")
+    public PageResponse<UserResponse> getUsersPage(@RequestParam(defaultValue = "") String q,
+                                                   @RequestParam(required = false) UserRole role,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "20") int size) {
+        return userService.getUsersPage(q, role, page, size);
     }
 
     //Response a user by id

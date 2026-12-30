@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.service;
 
+import com.n3.mebe.shared.dto.PageResponse;
 import java.math.BigDecimal;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
@@ -12,6 +13,9 @@ import java.util.Collection;
 import java.util.List;
 
 public interface IProductService {
+
+    /** Mới nhất trước. @param page bắt đầu từ 0 */
+    PageResponse<ProductResponse> getProductsPage(String name, int page, int size);
 
     List<ProductResponse> getListProduct();
 

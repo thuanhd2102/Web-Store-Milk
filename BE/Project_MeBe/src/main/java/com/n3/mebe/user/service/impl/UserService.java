@@ -1,5 +1,8 @@
 package com.n3.mebe.user.service.impl;
 
+import org.springframework.data.domain.Sort;
+import com.n3.mebe.shared.dto.Paging;
+import com.n3.mebe.shared.dto.PageResponse;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.storage.service.ICloudinaryService;
@@ -57,6 +60,12 @@ public class UserService implements IUserService {
     @Override
     public boolean existsByEmail(String email) {
         return userRepository.existsByEmail(email);
+    }
+
+    @Override
+    public PageResponse<UserResponse> getUsersPage(String q, UserRole role, int page, int size) {
+        return PageResponse.of(userRepository.search(q.trim(), role, Paging.of(page, size, Sort.by(Sort.Direction.DESC, "userId")))
+                .map(userMapper::toUserResponse));
     }
 
     @Override

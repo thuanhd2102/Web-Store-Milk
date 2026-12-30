@@ -20,6 +20,10 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import com.n3.mebe.user.entity.UserRole;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
@@ -127,6 +131,38 @@ class RepositoryQueryTest {
         products.forEach(p -> p.getSubCategory().getCategory().getName());
 
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    @Test
+    void productSearch_pagesInOneQueryPlusCount() {
+        persistProduct("Sữa A");
+        persistProduct("sữa B");
+        persistProduct("Bỉm C");
+        startCounting();
+
+        Page<Product> page = productRepository.search("SỮA", PageRequest.of(0, 1, Sort.by("productId")));
+        page.forEach(p -> p.getSubCategory().getCategory().getName());
+
+        assertThat(page.getContent()).extracting(Product::getName).containsExactly("Sữa A");
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        assertThat(productRepository.search("", PageRequest.of(0, 10)).getTotalElements()).isEqualTo(3);
+    }
+
+    @Test
+    void userSearch_byTextAndRole() {
+        User admin = persistUser("boss");
+        admin.setRole(UserRole.ADMIN);
+        User member = persistUser("mai");
+        member.setRole(UserRole.MEMBER);
+        User nameless = persistUser("noname"); // khách chỉ có email
+        nameless.setFirstName(null);
+        em.flush();
+
+        assertThat(userRepository.search("", null, PageRequest.of(0, 10)).getTotalElements()).isEqualTo(3);
+        assertThat(userRepository.search("", UserRole.MEMBER, PageRequest.of(0, 10))).containsExactly(member);
+        assertThat(userRepository.search("NONAME@", null, PageRequest.of(0, 10))).containsExactly(nameless);
+        assertThat(userRepository.search("mai", UserRole.ADMIN, PageRequest.of(0, 10))).isEmpty();
     }
 
     @Test

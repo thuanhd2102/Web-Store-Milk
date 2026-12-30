@@ -1,5 +1,8 @@
 package com.n3.mebe.catalog.service.impl;
 
+import org.springframework.data.domain.Sort;
+import com.n3.mebe.shared.dto.Paging;
+import com.n3.mebe.shared.dto.PageResponse;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
@@ -151,6 +154,12 @@ public class ProductService implements IProductService {
     public List<ProductResponse> getListProduct() {
         return productMapper.toResponseList(productRepository.findAll());
     }// </editor-fold>
+
+    @Override
+    public PageResponse<ProductResponse> getProductsPage(String name, int page, int size) {
+        return PageResponse.of(productRepository.search(name.trim(), Paging.of(page, size, Sort.by(Sort.Direction.DESC, "productId")))
+                .map(productMapper::toResponse));
+    }
 
     // <editor-fold default state="collapsed" desc="GetList Product Id">
     @Override

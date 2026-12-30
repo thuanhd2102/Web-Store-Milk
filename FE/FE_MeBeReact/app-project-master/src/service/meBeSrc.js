@@ -9,6 +9,11 @@ export const meBeSrc = {
         return https.get(`/product/list`);
     },
 
+    /** @param page bắt đầu từ 0. Trả về { items, page, size, totalItems, totalPages } */
+    getProductPage: (page, size, name = "") => {
+        return https.get(`/product/page`, { params: { page, size, name } });
+    },
+
     getProductById: (productId) => {
         // console.log(productId)
         return https.get(`/product/${productId}`);
@@ -88,6 +93,11 @@ export const meBeSrc = {
 
     getListUser: () => {
         return https.get(`/user/list`);
+    },
+
+    /** @param page bắt đầu từ 0; role để trống = mọi vai trò */
+    getUserPage: (page, size, q = "", role) => {
+        return https.get(`/user/page`, { params: { page, size, q, role } });
     },
 
     getUserById: (user_id) => {
