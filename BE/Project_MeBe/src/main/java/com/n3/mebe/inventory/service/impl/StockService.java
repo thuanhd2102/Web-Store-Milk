@@ -46,13 +46,16 @@ public class StockService implements IStockService {
         int targetId = warehouseId != null ? warehouseId : onlineId;
         for (Map.Entry<Integer, Integer> item : new TreeMap<>(quantityByProductId).entrySet()) {
             if (targetId == onlineId) {
-                productRepository.releaseStock(item.getKey(), item.getValue(), ProductStatus.IN_STOCK);
+                productRepository.releaseStock(item.getKey(), item.getValue());
             } else {
                 // Kho online đã đổi sau khi đơn này được đặt: hàng về kho cũ, web không có thêm hàng
                 productRepository.reduceTotalSold(item.getKey(), item.getValue());
             }
             ledger.record(targetId, item.getKey(), item.getValue(), StockMovementType.SALE_RETURN, orderCode, null,
                     ErrorCode.STOCK_NOT_ENOUGH);
+        }
+        if (targetId == onlineId && !quantityByProductId.isEmpty()) {
+            productRepository.markStatusWhenRestocked(quantityByProductId.keySet(), ProductStatus.OUT_OF_STOCK, ProductStatus.IN_STOCK);
         }
     }
 

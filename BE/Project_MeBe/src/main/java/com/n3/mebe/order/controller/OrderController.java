@@ -4,6 +4,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
 
+import com.n3.mebe.shared.dto.PageResponse;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
@@ -144,6 +145,13 @@ public class OrderController {
     @GetMapping("/list")
     public List<OrderResponse> getOrdersList() {
         return orderQueryService.getOrdersList();
+    }
+
+    @PreAuthorize("hasAuthority('order:read:all')")
+    @GetMapping("/page")
+    public PageResponse<OrderResponse> getOrdersPage(@RequestParam(defaultValue = "0") int page,
+                                                     @RequestParam(defaultValue = "20") int size) {
+        return orderQueryService.getOrdersPage(page, size);
     }
 
     //search Order by Email

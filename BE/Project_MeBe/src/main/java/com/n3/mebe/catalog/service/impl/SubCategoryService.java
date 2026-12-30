@@ -22,6 +22,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class SubCategoryService implements ISubCategoryService {
 
     private final ISubCategoryRepository subCategoryRepository;
@@ -151,6 +152,7 @@ public class SubCategoryService implements ISubCategoryService {
 
     // <editor-fold default state="collapsed" desc="Delete SubCategory">
     @Override
+    @Transactional
     public void deleteSubCategory(int subCategoryId) {
         subCategoryRepository.deleteById(subCategoryId);
     }// </editor-fold>

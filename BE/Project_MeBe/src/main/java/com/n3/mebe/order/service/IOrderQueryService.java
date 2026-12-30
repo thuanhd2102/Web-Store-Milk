@@ -4,6 +4,7 @@ import com.n3.mebe.order.dto.response.OrderContactResponse;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse;
+import com.n3.mebe.shared.dto.PageResponse;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,9 @@ import java.util.Optional;
 public interface IOrderQueryService {
 
     List<OrderResponse> getOrdersList();
+
+    /** Đơn mới nhất trước. @param page bắt đầu từ 0 */
+    PageResponse<OrderResponse> getOrdersPage(int page, int size);
 
     List<OrderResponse> getOrdersOfUser(int userId);
 

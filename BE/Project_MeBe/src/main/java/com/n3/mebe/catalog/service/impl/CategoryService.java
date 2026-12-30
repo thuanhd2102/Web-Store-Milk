@@ -16,12 +16,14 @@ import com.n3.mebe.catalog.repository.ICategoryRepository;
 
 import com.n3.mebe.catalog.service.ICategoryService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CategoryService implements ICategoryService {
 
     private final ICategoryRepository icategoryRepository;
@@ -40,6 +42,7 @@ public class CategoryService implements ICategoryService {
 
     // <editor-fold default state="collapsed" desc="Create Category">
     @Override
+    @Transactional
     public boolean createCategory(CategoryRequest request) {
         boolean check = icategoryRepository.existsByName(request.getName());
 
@@ -57,6 +60,7 @@ public class CategoryService implements ICategoryService {
 
     // <editor-fold default state="collapsed" desc="Update Category">
     @Override
+    @Transactional
     public boolean updateCategory(int cateId, CategoryRequest request) {
         boolean check = false;
         Category category = getCategoryById(cateId);
@@ -71,6 +75,7 @@ public class CategoryService implements ICategoryService {
 
     // <editor-fold default state="collapsed" desc="Delete Category">
     @Override
+    @Transactional
     public void deleteCategory(int cateId) {
         icategoryRepository.deleteById(cateId);
     }//</editor-fold>

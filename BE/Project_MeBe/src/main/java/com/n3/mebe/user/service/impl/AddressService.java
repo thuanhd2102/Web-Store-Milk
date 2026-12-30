@@ -16,10 +16,12 @@ import com.n3.mebe.user.repository.IAddressRepository;
 import com.n3.mebe.user.repository.IUserRepository;
 import com.n3.mebe.user.service.IAddressService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class AddressService implements IAddressService {
 
 
@@ -35,6 +37,7 @@ public class AddressService implements IAddressService {
 
     // <editor-fold default state="collapsed" desc="Create Address">
     @Override
+    @Transactional
     public boolean createAddress(int id,CreateAddressRequest request) {
 
         // lấy user dựa vào id của user
@@ -61,6 +64,7 @@ public class AddressService implements IAddressService {
 
     // <editor-fold default state="collapsed" desc="Update Address">
     @Override
+    @Transactional
     public boolean updateAddress(int addressId, UpdateAddressRequest request) {
         Address address = addressRepository.findById(addressId)
                 .orElseThrow( () -> new AppException(ErrorCode.Address_NO_EXIST));
@@ -79,6 +83,7 @@ public class AddressService implements IAddressService {
 
     // <editor-fold default state="collapsed" desc="Update Default">
     @Override
+    @Transactional
     public boolean updateDefault(int addressId, boolean defaultValue) {
         boolean result = false;
         // Lấy ra địa chỉ dựa vào Id của địa chỉ
@@ -94,6 +99,7 @@ public class AddressService implements IAddressService {
 
     // <editor-fold default state="collapsed" desc="Delete Address">
     @Override
+    @Transactional
     public void deleteAddress(int addressId) {
         addressRepository.deleteAddressById(addressId);
     }  // </editor-fold>

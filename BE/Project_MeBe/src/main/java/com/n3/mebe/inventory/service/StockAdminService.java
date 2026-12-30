@@ -11,11 +11,11 @@ import com.n3.mebe.inventory.entity.StockMovementType;
 import com.n3.mebe.inventory.repository.IStockLevelRepository;
 import com.n3.mebe.inventory.repository.IStockMovementRepository;
 import com.n3.mebe.shared.dto.PageResponse;
+import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.util.DataUtils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,8 +27,6 @@ import java.util.TreeMap;
 @RequiredArgsConstructor
 public class StockAdminService {
 
-    static final int MAX_PAGE_SIZE = 100;
-
     private final StockLedger ledger;
     private final WarehouseAccess access;
     private final IStockLevelRepository levelRepository;
@@ -39,13 +37,13 @@ public class StockAdminService {
     public PageResponse<StockRow> search(int warehouseId, String q, StockFilter filter, int page, int size) {
         access.require(warehouseId);
         return PageResponse.of(levelRepository.search(warehouseId, q == null ? "" : q.trim(),
-                filter == StockFilter.LOW, filter == StockFilter.OUT, pageable(page, size)));
+                filter == StockFilter.LOW, filter == StockFilter.OUT, Paging.of(page, size)));
     }
 
     @Transactional(readOnly = true)
     public PageResponse<MovementRow> movements(int warehouseId, Integer productId, int page, int size) {
         access.require(warehouseId);
-        return PageResponse.of(movementRepository.search(warehouseId, productId, pageable(page, size)));
+        return PageResponse.of(movementRepository.search(warehouseId, productId, Paging.of(page, size)));
     }
 
     /** Ghi một phiếu. Mọi dòng thành công hoặc không dòng nào. */
@@ -92,9 +90,5 @@ public class StockAdminService {
     private static int requirePositive(int quantity) {
         if (quantity < 1) throw new AppException(ErrorCode.STOCK_QUANTITY_INVALID);
         return quantity;
-    }
-
-    static PageRequest pageable(int page, int size) {
-        return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
     }
 }

@@ -15,9 +15,12 @@ import com.n3.mebe.order.mapper.OrderMapper;
 import com.n3.mebe.order.repository.IOrderDetailsRepository;
 import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.IOrderQueryService;
+import com.n3.mebe.shared.dto.PageResponse;
+import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +43,12 @@ public class OrderQueryService implements IOrderQueryService {
     @Override
     public List<OrderResponse> getOrdersList() {
         return toResponses(orderRepository.findAll());
+    }
+
+    @Override
+    public PageResponse<OrderResponse> getOrdersPage(int page, int size) {
+        return PageResponse.of(orderRepository.findAll(Paging.of(page, size, Sort.by(Sort.Direction.DESC, "orderId")))
+                .map(orderMapper::toResponse));
     }
 
     @Override
