@@ -2,11 +2,11 @@
 
 > **Đích:** lên junior/mid backend. Giải thích được cách Spring hoạt động, xử lý được nhiều người dùng cùng lúc, và nói rõ được vì sao chọn cách này mà không chọn cách kia.
 > **Sản phẩm để kể:** một service quản lý kho riêng, phục vụ nhiều app (Me&Be trước, coffee-pos sau).
-> **Cách làm:** Claude viết code và giải thích kỹ; bạn đọc, hỏi, trả lời câu tự kiểm tra. Không có hạn: lúc nào rảnh thì mở file này, làm tiếp mục đang dở.
+> **Cách làm:** Claude viết code và giải thích kỹ; giải thích kể theo vấn đề (lỗi gì sẽ xảy ra, có mấy cách, vì sao chọn cách này); bạn nói lại bằng lời của mình. Khái niệm ghi ở [CONCEPTS.md](CONCEPTS.md), đầu mỗi buổi hỏi lại vài cái cũ. Không có hạn: lúc nào rảnh thì mở file này, làm tiếp mục đang dở.
 
 ## Đang ở đâu
 
-**Mục kế tiếp: 1.1 order-snapshot.** Đã xong 0/19.
+**Mục kế tiếp: 1.1 order-snapshot.** Đã xong 0/21.
 
 Trước đó đã xong phần dọn lõi BE (`docs/CORE_PLAN.md`), kiến thức nằm ở `docs/LEARN_SPRING.md`.
 
@@ -20,7 +20,7 @@ Mỗi chặng bắt đầu từ một **vấn đề**, công nghệ chỉ là c�
 
 - [ ] **1.1 order-snapshot**: đơn tự lưu tên và giá hàng. Học: JPA nạp dữ liệu lúc nào, migration trên bảng đang có dữ liệu.
 - [ ] **1.2 order-no-entity**: `Order` không trỏ entity của module khác. Học: persistence context, lazy loading, N+1.
-- [ ] **1.3 module-api**: module chỉ gọi nhau qua gói `api`. Học: bean, dependency injection, proxy; vì sao `@Transactional` không chạy khi gọi hàm trong cùng class.
+- [ ] **1.3 module-api**: module chỉ gọi nhau qua gói `api`. Học: bean, dependency injection, proxy. Có test chạy bản sai trước để thấy `@Transactional` mất tác dụng khi gọi hàm trong cùng class.
 - [ ] **1.4 durable-events**: event không mất khi app tắt giữa chừng. Học: các pha của transaction, outbox, chạy lại nhiều lần vẫn đúng.
 - [ ] **1.5 ci-fe**: CI cho FE.
 
@@ -49,9 +49,11 @@ Mỗi chặng bắt đầu từ một **vấn đề**, công nghệ chỉ là c�
 *Vấn đề: đơn bị chậm, làm sao biết chậm ở service nào?*
 
 - [ ] **4.1** Theo dõi request xuyên service, số đo, cảnh báo.
-- [ ] **4.2** Chạy hai bản cùng lúc, tắt một bản lúc đang bán.
+- [ ] **4.2** Docker, Kubernetes trên máy, rồi cloud nếu có ngân sách; chạy hai bản cùng lúc, tắt một bản lúc đang bán.
 - [ ] **4.3** Lô, hạn dùng, xuất hàng gần hết hạn trước.
-- [ ] **4.4** README có sơ đồ, kết quả test tải, các quyết định và lý do; kịch bản demo ngắn.
+- [ ] **4.4 Soạn hàng**: vị trí kệ, gom nhiều đơn một lượt, sắp đường đi, quét mã báo lấy nhầm, nhiều nhân viên không nhận trùng việc. Đo quãng đường trước và sau. Học: hàng đợi việc bằng khoá, mô hình hoá nghiệp vụ, thuật toán.
+- [ ] **4.5 AI**: hỏi đáp về kho bằng tiếng Việt, AI chỉ đọc qua API có phân quyền, không tự bịa số.
+- [ ] **4.6** README có sơ đồ, kết quả test tải, các quyết định và lý do; kịch bản demo ngắn.
 
 ## Quyết định tạm
 
@@ -60,8 +62,8 @@ Chọn theo mục tiêu ở trên, đổi được trước khi vào chặng 2.
 | Việc | Chọn | Vì sao |
 |---|---|---|
 | Bắt đầu từ code nào | Viết mới, xem lại ý đã làm ở Me&Be và `commerce-platform` | Học và kể được nhiều nhất |
-| Ai giữ số tồn thật | Service kho | Nhiều app bán chung một kho. Đổi lại: service kho chết thì không chốt được đơn |
-| Điểm nhấn | Không bán quá; nhiều service vẫn nhất quán | Đúng phần hay bị hỏi khi phỏng vấn junior/mid |
+| Ai giữ số tồn thật | Service kho | Nhiều app bán chung một kho. Đổi lại: service này chết thì không chốt được đơn |
+| Điểm nhấn | Soạn hàng nhanh và đúng, trên nền tồn kho không bao giờ bán quá | Soạn hàng là bài toán bạn thích; tồn kho đúng là phần hay bị hỏi khi phỏng vấn |
 | Số repo | Một repo mới cho kho, không tách nhỏ thêm | Một người bảo trì |
 
 Khi service kho giữ tồn, các mục `stock-reservation`, `stock-owner`, `lot-expiry` trong `ECOMMERCE_PLAN.md` làm ở service kho, không làm hai lần.
@@ -76,5 +78,6 @@ Mỗi mục xong thì thêm một phần theo mẫu này, mới nhất ở trên
 - Vì sao làm vậy, đã bỏ cách nào
 - Đọc code ở: file, theo thứ tự
 - Đã kiểm tra: test nào, kết quả
+- Khái niệm mới: thêm vào CONCEPTS.md
 - Tự kiểm tra: 3 câu hỏi, trả lời được mới tick
 ```
