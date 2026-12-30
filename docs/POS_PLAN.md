@@ -6,6 +6,16 @@
 >
 > **Nền tảng đa ngành:** `docs/PLATFORM_PLAN.md` bổ sung biến thể (L1), tuỳ chọn/topping (L2), công thức (L3), quy trình đơn cấu hình được (L4), khu vực chế biến (L5), kênh/bảng giá (L6), thanh toán mở rộng (L7). Nơi nào plan này ghi "sản phẩm" trong kho, giá, mã vạch, dòng đơn thì hiểu là **biến thể (`variant_id`)**.
 
+## 0. Đã làm (2026-12-30)
+
+- **Nhiều cửa hàng, nhân viên theo cửa hàng, nhiều kho** (F1, K1): module `branch`, `inventory`, migration V7, trang admin **Cửa hàng** và **Kho hàng**.
+- **Tồn theo kho và sổ kho** (K3): nhập, xuất huỷ, kiểm kê, chuyển kho (nháp → xuất → nhận/huỷ), mức tồn tối thiểu, lịch sử nhập xuất.
+- **`product.quantity` = tồn của kho bán online.** Chỉ `StockLedger`/`StockService` được đổi, luôn cùng lúc với `stock_level`. Form sản phẩm không sửa được số lượng nữa.
+- **Quyền:** `branch:manage`, `inventory:read`, `inventory:adjust`, `inventory:transfer`, `inventory:warehouse:manage`; `inventory:scope:all` là thấy mọi kho, không có thì chỉ thấy kho của cửa hàng được gán.
+- **Khác với đặc tả bên dưới:** hàng đang chuyển nằm ở phiếu (`SHIPPED`), không có kho `TRANSIT`/`DAMAGED`; nhận thiếu thì ghi lý do. Chưa có `reserved`: đơn web trừ kho ngay lúc đặt.
+- **Chưa làm:** quầy, ca và két, màn hình bán, mã vạch và đơn vị tính, lô và hạn sử dụng, nhà cung cấp và giá vốn, khuyến mãi.
+- Đã xem module kho của `commerce-platform` (Java): cùng nguyên tắc, nhưng dùng biến thể và id UUID nên không gắn thẳng vào được.
+
 ---
 
 ## 1. Hiện trạng: những gì có thể dùng lại, những gì còn thiếu

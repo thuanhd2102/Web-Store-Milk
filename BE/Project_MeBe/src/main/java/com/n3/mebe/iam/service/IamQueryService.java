@@ -2,7 +2,7 @@ package com.n3.mebe.iam.service;
 
 import com.n3.mebe.iam.dto.AuditResponse;
 import com.n3.mebe.iam.dto.MyPermissionsResponse;
-import com.n3.mebe.iam.dto.PageResponse;
+import com.n3.mebe.shared.dto.PageResponse;
 import com.n3.mebe.iam.dto.PermissionGroupResponse;
 import com.n3.mebe.iam.entity.IamAudit;
 import com.n3.mebe.iam.entity.IamPermission;

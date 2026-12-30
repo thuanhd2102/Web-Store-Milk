@@ -85,6 +85,26 @@ public enum ErrorCode {
     INVALID_REQUEST(1066, "Dữ liệu gửi lên không hợp lệ"),
     PRODUCT_SAVE_FAILED(1067, "Không lưu được sản phẩm, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
 
+    BRANCH_NOT_FOUND(1068, "Cửa hàng không tồn tại", HttpStatus.NOT_FOUND),
+    BRANCH_CODE_EXIST(1069, "Mã cửa hàng đã tồn tại", HttpStatus.CONFLICT),
+    BRANCH_INACTIVE(1070, "Cửa hàng đã ngừng hoạt động"),
+    BRANCH_HAS_WAREHOUSE(1071, "Cửa hàng còn kho đang hoạt động, hãy ngừng các kho đó trước", HttpStatus.CONFLICT),
+    WAREHOUSE_NOT_FOUND(1072, "Kho không tồn tại", HttpStatus.NOT_FOUND),
+    WAREHOUSE_CODE_EXIST(1073, "Mã kho đã tồn tại", HttpStatus.CONFLICT),
+    WAREHOUSE_INACTIVE(1074, "Kho đã ngừng hoạt động"),
+    WAREHOUSE_FORBIDDEN(1075, "Bạn không được gán vào cửa hàng của kho này", HttpStatus.FORBIDDEN),
+    WAREHOUSE_IS_ONLINE(1076, "Kho này đang cấp hàng cho website, hãy chọn kho online khác trước", HttpStatus.CONFLICT),
+    WAREHOUSE_NOT_EMPTY(1077, "Kho còn hàng, hãy chuyển hết sang kho khác trước", HttpStatus.CONFLICT),
+    WAREHOUSE_HAS_TRANSFER(1078, "Kho còn phiếu chuyển chưa xong", HttpStatus.CONFLICT),
+    STOCK_NOT_ENOUGH(1079, "Kho không đủ hàng để xuất", HttpStatus.CONFLICT),
+    STOCK_QUANTITY_INVALID(1080, "Số lượng phải từ 1"),
+    STOCK_DUPLICATE_PRODUCT(1081, "Mỗi sản phẩm chỉ được có một dòng trong phiếu"),
+    TRANSFER_NOT_FOUND(1082, "Phiếu chuyển kho không tồn tại", HttpStatus.NOT_FOUND),
+    TRANSFER_SAME_WAREHOUSE(1083, "Kho đi và kho đến phải khác nhau"),
+    TRANSFER_WRONG_STATUS(1084, "Phiếu đã được xử lý, vui lòng tải lại trang", HttpStatus.CONFLICT),
+    TRANSFER_RECEIVED_INVALID(1085, "Số thực nhận phải đủ mọi sản phẩm và không vượt số đã xuất"),
+    TRANSFER_MISSING_NOTE(1086, "Nhận thiếu hàng thì phải ghi chú lý do"),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

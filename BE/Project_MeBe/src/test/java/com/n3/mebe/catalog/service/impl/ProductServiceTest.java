@@ -3,26 +3,15 @@ package com.n3.mebe.catalog.service.impl;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
-import com.n3.mebe.shared.exception.AppException;
-import com.n3.mebe.shared.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,44 +23,51 @@ class ProductServiceTest {
     @Mock
     private IProductRepository productRepository;
 
+    @Mock
+    private com.n3.mebe.catalog.repository.ISubCategoryRepository subCategoryRepository;
+    @org.mockito.Spy
+    private com.n3.mebe.catalog.mapper.ProductMapper productMapper = new com.n3.mebe.catalog.mapper.ProductMapper(null);
+
+    @Mock
+    private com.n3.mebe.wishlist.repository.IWishListRepository wishListRepository;
+    @Mock
+    private com.n3.mebe.notification.service.impl.SendMailService sendMailService;
+
     @InjectMocks
     private ProductService productService;
 
+    /** Form mở từ trước không được ghi đè tồn, số đã bán; trạng thái còn/hết hàng do tồn quyết định. */
     @Test
-    void reserveStock_locksRowsInProductIdOrder_thenMarksEmptyOnes() {
-        Map<Integer, Integer> items = new LinkedHashMap<>();
-        items.put(30, 1);
-        items.put(10, 2);
-        when(productRepository.reserveStock(anyInt(), anyInt())).thenReturn(1);
+    void updateProduct_neverTouchesStockOrSold() {
+        Product product = givenProduct(product(5, ProductStatus.OUT_OF_STOCK));
+        product.setTotalSold(7);
+        when(subCategoryRepository.findBySubCateId(1)).thenReturn(new com.n3.mebe.catalog.entity.SubCategory());
+        com.n3.mebe.catalog.dto.request.ProductRequest request = new com.n3.mebe.catalog.dto.request.ProductRequest();
+        request.setSubCategoryId(1);
+        request.setQuantity(999);
+        request.setTotalSold(0);
+        request.setStatus(ProductStatus.OUT_OF_STOCK);
 
-        productService.reserveStock(items);
+        assertThat(productService.updateProduct(PRODUCT_ID, null, request)).isTrue();
 
-        InOrder order = inOrder(productRepository);
-        order.verify(productRepository).reserveStock(10, 2);
-        order.verify(productRepository).reserveStock(30, 1);
-        order.verify(productRepository).markStatusWhenEmpty(items.keySet(), ProductStatus.OUT_OF_STOCK);
+        assertThat(product.getQuantity()).isEqualTo(5);
+        assertThat(product.getTotalSold()).isEqualTo(7);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.IN_STOCK);
     }
 
     @Test
-    void reserveStock_notEnoughStock_throwsAndStops() {
-        Map<Integer, Integer> items = new LinkedHashMap<>();
-        items.put(10, 2);
-        items.put(20, 1);
-        when(productRepository.reserveStock(10, 2)).thenReturn(0);
+    void backInStock_failedMailKeepsCustomerWaiting() {
+        var failed = new com.n3.mebe.wishlist.entity.WishList();
+        var sent = new com.n3.mebe.wishlist.entity.WishList();
+        when(wishListRepository.findWishListsByProduct(PRODUCT_ID, com.n3.mebe.wishlist.entity.WishListStatus.WAITING))
+                .thenReturn(java.util.List.of(failed, sent));
+        when(sendMailService.createSendEmailWishListNotifications(org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new org.springframework.mail.MailSendException("SMTP lỗi")).thenReturn(true);
 
-        assertThatThrownBy(() -> productService.reserveStock(items))
-                .isInstanceOf(AppException.class)
-                .extracting(e -> ((AppException) e).getErrorCode())
-                .isEqualTo(ErrorCode.PRODUCT_QUANTITY_END);
-        verify(productRepository, never()).reserveStock(20, 1);
-        verify(productRepository, never()).markStatusWhenEmpty(anyCollection(), any());
-    }
+        productService.sendEmailWishListDone(PRODUCT_ID);
 
-    @Test
-    void releaseStock_restocksAsInStock() {
-        productService.releaseStock(PRODUCT_ID, 3);
-
-        verify(productRepository).releaseStock(PRODUCT_ID, 3, ProductStatus.IN_STOCK);
+        assertThat(failed.getStatus()).isEqualTo(com.n3.mebe.wishlist.entity.WishListStatus.WAITING);
+        assertThat(sent.getStatus()).isEqualTo(com.n3.mebe.wishlist.entity.WishListStatus.AVAILABLE);
     }
 
     @Test

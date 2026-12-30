@@ -1,9 +1,9 @@
 package com.n3.mebe.catalog.service.impl;
 
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 
 import com.n3.mebe.catalog.dto.request.ProductRequest;
@@ -21,6 +21,7 @@ import com.n3.mebe.catalog.mapper.ProductMapper;
 import com.n3.mebe.wishlist.repository.IWishListRepository;
 import com.n3.mebe.shared.storage.service.ICloudinaryService;
 import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.inventory.service.IStockService;
 import com.n3.mebe.wishlist.service.IWishListService;
 import com.n3.mebe.notification.service.impl.SendMailService;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,9 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductService implements IProductService {
@@ -48,44 +48,31 @@ public class ProductService implements IProductService {
 
     private final ProductMapper productMapper;
 
+    private final IStockService stockService;
+
 
     // <editor-fold default state="collapsed" desc="Send Email Wish List Done">
+    /** Báo có hàng cho khách đang chờ. Mail của ai lỗi thì người đó vẫn ở trạng thái chờ, lần nhập sau gửi lại. */
     public void sendEmailWishListDone(int productId) {
-        List<WishList> wishLists = wishListRepository.findWishListsByProduct(productId, WishListStatus.WAITING);
-        for (WishList wishList : wishLists) {
-
-            wishList.setStatus(WishListStatus.AVAILABLE);
-            //gửi mail thông báo đã có hàng
-            wishList.setUpdatedAt(new Date());
+        for (WishList wishList : wishListRepository.findWishListsByProduct(productId, WishListStatus.WAITING)) {
+            wishList.setStatus(WishListStatus.AVAILABLE); // nội dung mail có ghi trạng thái
+            if (notifyBackInStock(wishList)) {
+                wishList.setUpdatedAt(new Date());
+            } else {
+                wishList.setStatus(WishListStatus.WAITING);
+            }
             wishListRepository.save(wishList);
-            sendMailService.createSendEmailWishListNotifications(wishList);
         }
     }// </editor-fold>
 
-    /**
-     * Trừ kho cho cả đơn hàng. Phải chạy trong transaction của người gọi (MANDATORY):
-     * thiếu hàng ở item nào thì ném AppException, transaction rollback, các item trước đó cũng được hoàn lại.
-     * Duyệt theo productId tăng dần để 2 đơn cùng mua nhiều sản phẩm luôn khoá dòng cùng thứ tự (tránh deadlock).
-     */
-    @Override
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void reserveStock(Map<Integer, Integer> quantityByProductId) {
-        for (Map.Entry<Integer, Integer> entry : new TreeMap<>(quantityByProductId).entrySet()) {
-            int updated = productRepository.reserveStock(entry.getKey(), entry.getValue());
-            if (updated == 0) {
-                throw new AppException(ErrorCode.PRODUCT_QUANTITY_END);
-            }
+    private boolean notifyBackInStock(WishList wishList) {
+        try {
+            return sendMailService.createSendEmailWishListNotifications(wishList);
+        } catch (RuntimeException e) {
+            log.error("Không gửi được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
+            return false;
         }
-        productRepository.markStatusWhenEmpty(quantityByProductId.keySet(), ProductStatus.OUT_OF_STOCK);
     }
-
-    /** Trả hàng về kho khi huỷ đơn. Chạy trong transaction của người gọi. */
-    @Override
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void releaseStock(int productId, int quantity) {
-        productRepository.releaseStock(productId, quantity, ProductStatus.IN_STOCK);
-    }
-
 
     /**
      *  Request from Client
@@ -99,74 +86,66 @@ public class ProductService implements IProductService {
     }
 
     // <editor-fold default state="collapsed" desc="Create Product">
+    /** Số lượng nhập lúc tạo được ghi sổ vào kho online, cùng transaction với sản phẩm. */
     @Override
+    @Transactional
     public boolean createProduct(MultipartFile file, ProductRequest request) {
         SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
-        boolean isInsertedSuccess = false;
-        try {
-            String folder = "Product";
-            String imageUrl = cloudinaryService.saveFileToFolder(file, folder);
-            if (imageUrl != null) {
-                Product product = new Product();
-                product.setImages(imageUrl);
+        String imageUrl = upload(file);
+        if (imageUrl == null) return false;
 
-                product.setSubCategory(subCategory);
-
-                productMapper.applyRequestToProduct(request, product, true);
-
-                Date now = new Date();
-                product.setCreateAt(now);
-                product.setUpdateAt(now);
-
-                productRepository.save(product);
-                isInsertedSuccess = true;
-            }
-        } catch (Exception e) {
-            System.out.println("Lỗi thêm sản phẩm" + e.getMessage());
-        }
-        return isInsertedSuccess;
+        Product product = new Product();
+        product.setImages(imageUrl);
+        product.setSubCategory(subCategory);
+        productMapper.applyRequestToProduct(request, product);
+        product.setTotalSold(request.getTotalSold());
+        product.setProductView(request.getProductView());
+        product.setStatus(statusFor(request.getStatus(), 0));
+        Date now = new Date();
+        product.setCreateAt(now);
+        product.setUpdateAt(now);
+        productRepository.saveAndFlush(product);
+        stockService.openStock(product.getProductId(), request.getQuantity());
+        return true;
     }// </editor-fold>
 
     //  <editor-fold default state="collapsed" desc="Update Product">
+    /**
+     * Sửa thông tin sản phẩm. Số lượng, số đã bán và lượt xem trong request bị bỏ qua: chúng thay đổi theo
+     * phiếu kho và đơn hàng, form mở từ trước không được ghi đè.
+     */
     @Override
     public boolean updateProduct(int id, MultipartFile file, ProductRequest request) {
         Product product = productRepository.findById(id).
                 orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NO_EXIST));
         SubCategory subCategory = requireSubCategory(request.getSubCategoryId());
-        boolean isInsertedSuccess = false;
-        try {
-            String folder = "Product";
-
-            String imageUrl = null;
-            if(file != null){
-                imageUrl = cloudinaryService.saveFileToFolder(file, folder);
-            }
-            if (imageUrl != null) {
-                product.setImages(imageUrl);
-            }
-
-            product.setSubCategory(subCategory);
-
-            productMapper.applyRequestToProduct(request, product, false);
-
-            Date now = new Date();
-            product.setCreateAt(now);
-            product.setUpdateAt(now);
-
-            //gửi mail báo có hàng cho người dùng đặt trước
-            if (product.getStatus() == ProductStatus.OUT_OF_STOCK && request.getQuantity() != 0) {
-                sendEmailWishListDone(product.getProductId());
-            }
-            //set status này thành còn hàng sau khi cập nhập
-            product.setStatus(request.getStatus());
-            productRepository.save(product);
-            isInsertedSuccess = true;
-
-        } catch (Exception e) {
-            System.out.println("Lỗi cập nhập sản phẩm" + e.getMessage());
+        if (file != null) {
+            String imageUrl = upload(file);
+            if (imageUrl == null) return false;
+            product.setImages(imageUrl);
         }
-        return isInsertedSuccess;
+        product.setSubCategory(subCategory);
+        productMapper.applyRequestToProduct(request, product);
+        product.setStatus(statusFor(request.getStatus(), product.getQuantity()));
+        product.setUpdateAt(new Date());
+        productRepository.save(product);
+        return true;
     }// </editor-fold>
+
+    /** Người dùng chỉ chọn bán hay ngừng bán; còn hàng hay hết hàng do tồn quyết định. */
+    private static ProductStatus statusFor(ProductStatus requested, int quantity) {
+        if (requested == ProductStatus.DISCONTINUED) return requested;
+        return quantity > 0 ? ProductStatus.IN_STOCK : ProductStatus.OUT_OF_STOCK;
+    }
+
+    private String upload(MultipartFile file) {
+        try {
+            return cloudinaryService.saveFileToFolder(file, "Product");
+        } catch (Exception e) {
+            log.error("Không tải được ảnh sản phẩm", e);
+            return null;
+        }
+    }
 
     // <editor-fold default state="collapsed" desc="Set Status Product">
     @Override

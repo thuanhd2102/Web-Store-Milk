@@ -10,7 +10,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 
 public interface IProductService {
 
@@ -20,12 +19,6 @@ public interface IProductService {
 
     /** Lấy nhiều sản phẩm theo id (1 câu SQL). Id không tồn tại thì không có trong kết quả. */
     List<Product> getProductsByIds(Collection<Integer> ids);
-
-    /** Trừ kho nguyên tử cho cả đơn; thiếu hàng thì ném AppException(PRODUCT_QUANTITY_END). */
-    void reserveStock(Map<Integer, Integer> quantityByProductId);
-
-    /** Trả hàng về kho (huỷ đơn). */
-    void releaseStock(int productId, int quantity);
 
 
     ProductResponse getProductByIdResponse(int id);

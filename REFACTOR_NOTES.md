@@ -180,6 +180,13 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 - Bỏ `RedisConfig` (không ai dùng) và dialect Thymeleaf Security (không template nào dùng).
 - Testcontainers 2: `testcontainers-mssqlserver`, class ở `org.testcontainers.mssqlserver`.
 
+## Nhiều cửa hàng và kho (V7)
+
+- Tóm tắt ở `docs/POS_PLAN.md` mục 0. Đổi tồn ở đâu cũng phải gọi `IStockService` hoặc `StockLedger.post`, không sửa thẳng `product.quantity`.
+- Thứ tự khoá: kho online → kho đang ghi → product → stock_level, productId tăng dần.
+- V7 cấp 4 quyền kho cho mọi role đang có `product:update`, vì trước đây họ sửa được số lượng.
+- Mail báo có hàng gửi khi tồn online từ 0 lên; mail lỗi thì yêu cầu vẫn ở "Chờ thông báo".
+
 ## Vấn đề phát hiện (để xử lý ở phase sau)
 
 - **Phase 2 / Security:**

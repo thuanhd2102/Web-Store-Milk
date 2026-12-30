@@ -2,6 +2,7 @@ package com.n3.mebe.order.service.impl;
 
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.inventory.service.IStockService;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
 import com.n3.mebe.order.dto.request.OrderUserCreateRequest;
@@ -45,8 +46,8 @@ import java.util.TreeMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,6 +65,8 @@ class OrderServiceTest {
     private IPaymentRepository paymentRepository;
     @Mock
     private IProductService productService;
+    @Mock
+    private IStockService stockService;
     @Mock
     private IOrderPricingService pricingService;
     @Mock
@@ -84,6 +87,7 @@ class OrderServiceTest {
     void placeOrder_cod_usesServerPricesAndStatuses() {
         PlaceOrderRequest request = guestRequest();
         Map<Integer, Integer> quantities = givenCart(request, line(10, "100000", "80000", 2));
+        when(stockService.sellOnline(eq(quantities), anyString())).thenReturn(3);
 
         Order order = orderService.placeOrder(request, PaymentMethod.COD, null);
 
@@ -95,7 +99,8 @@ class OrderServiceTest {
         assertThat(order.getEmail()).isEqualTo("guest@example.com");
         assertThat(order.getOrderCode()).hasSize(8);
 
-        verify(productService).reserveStock(quantities);
+        verify(stockService).sellOnline(quantities, order.getOrderCode());
+        assertThat(order.getWarehouseId()).isEqualTo(3);
         OrderDetail detail = order.getOrderDetails().get(0);
         assertThat(detail.getPrice()).isEqualByComparingTo("100000");
         assertThat(detail.getSalePrice()).isEqualByComparingTo("80000");
@@ -108,7 +113,7 @@ class OrderServiceTest {
     void placeOrder_outOfStock_createsNothing() {
         PlaceOrderRequest request = guestRequest();
         Map<Integer, Integer> quantities = givenCart(request, line(10, "100000", null, 2));
-        doThrow(new AppException(ErrorCode.PRODUCT_QUANTITY_END)).when(productService).reserveStock(quantities);
+        when(stockService.sellOnline(eq(quantities), anyString())).thenThrow(new AppException(ErrorCode.PRODUCT_QUANTITY_END));
 
         assertThatThrownBy(() -> orderService.placeOrder(request, PaymentMethod.COD, null))
                 .isInstanceOf(AppException.class)
@@ -170,6 +175,8 @@ class OrderServiceTest {
     @Test
     void cancelOrder_pendingOrder_cancelsPaymentAndRestocksProducts() {
         Order order = order(OrderStatus.PENDING_CONFIRMATION);
+        order.setWarehouseId(3);
+        order.setOrderCode("ABC");
         Payment payment = new Payment();
         Product product = new Product();
         product.setProductId(10);
@@ -189,7 +196,7 @@ class OrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.getNote()).isEqualTo("Đổi ý");
         assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCELLED);
-        verify(productService).releaseStock(10, 2);
+        verify(stockService).returnSale(3, Map.of(10, 2), "ABC");
         verify(orderRepository).save(order);
     }
 
@@ -202,7 +209,7 @@ class OrderServiceTest {
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.ORDER_NOT_CANCEL);
         verify(orderRepository, never()).save(any());
-        verify(productService, never()).releaseStock(anyInt(), anyInt());
+        verify(stockService, never()).returnSale(any(), any(), any());
     }
 
     @Test
