@@ -5,7 +5,6 @@ import com.n3.mebe.shared.validation.Rules;
 import java.math.BigDecimal;
 import lombok.Data;
 
-import java.util.Date;
 @Data
 public class WishListRequest {
 

@@ -7,7 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 
 @Data
@@ -29,7 +29,7 @@ public class UserUpdateRequest {
     private String email;
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
     @PastOrPresent(message = Rules.BIRTH_MSG)
-    private Date birthOfDate;
+    private LocalDate birthOfDate;
     @Pattern(regexp = Rules.PHONE_OPTIONAL, message = Rules.PHONE_MSG)
     private String phoneNumber;
 

@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 
 @Data
@@ -38,10 +38,10 @@ public class VoucherRequest {
     private boolean isPublic;
 
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
-    private Date startDate;
+    private LocalDate startDate;
 
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
-    private Date endDate;
+    private LocalDate endDate;
 
     @JsonIgnore
     @AssertTrue(message = "Mức giảm theo phần trăm tối đa là 100")
@@ -52,6 +52,6 @@ public class VoucherRequest {
     @JsonIgnore
     @AssertTrue(message = "Ngày kết thúc phải sau ngày bắt đầu")
     public boolean isDateRangeValid() {
-        return startDate == null || endDate == null || !endDate.before(startDate);
+        return startDate == null || endDate == null || !endDate.isBefore(startDate);
     }
 }

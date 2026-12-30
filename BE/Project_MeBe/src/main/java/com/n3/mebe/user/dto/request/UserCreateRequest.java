@@ -8,7 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 
 @Data
@@ -35,7 +35,7 @@ public class UserCreateRequest {
 
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
     @PastOrPresent(message = Rules.BIRTH_MSG)
-    private Date birthOfDate;
+    private LocalDate birthOfDate;
     @NotNull(message = Rules.PHONE_MSG)
     @Pattern(regexp = Rules.PHONE, message = Rules.PHONE_MSG)
     private String phoneNumber;

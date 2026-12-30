@@ -27,7 +27,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -72,7 +72,7 @@ public class ProductService implements IProductService {
         product.setTotalSold(request.getTotalSold());
         product.setProductView(request.getProductView());
         product.setStatus(statusFor(request.getStatus(), 0));
-        Date now = new Date();
+        Instant now = Instant.now();
         product.setCreateAt(now);
         product.setUpdateAt(now);
         productRepository.saveAndFlush(product);
@@ -97,7 +97,7 @@ public class ProductService implements IProductService {
         product.setSubCategory(subCategory);
         productMapper.applyRequestToProduct(request, product);
         product.setStatus(statusFor(request.getStatus(), product.getQuantity()));
-        product.setUpdateAt(new Date());
+        product.setUpdateAt(Instant.now());
         productRepository.save(product);
         return true;
     }// </editor-fold>
@@ -115,7 +115,7 @@ public class ProductService implements IProductService {
 
         Product product = getProductById(prId);
         product.setStatus(status);
-        product.setUpdateAt(new Date());
+        product.setUpdateAt(Instant.now());
         productRepository.save(product);
         return true;
     }// </editor-fold>
@@ -126,7 +126,7 @@ public class ProductService implements IProductService {
     public void deleteProduct(int id) {
         Product product = getProductById(id);
         product.setStatus(ProductStatus.DISCONTINUED);
-        product.setUpdateAt(new Date());
+        product.setUpdateAt(Instant.now());
         productRepository.save(product);
     }// </editor-fold>
 

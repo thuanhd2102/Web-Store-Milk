@@ -81,8 +81,8 @@ class RequestRulesTest {
         VoucherRequest request = new VoucherRequest();
         request.setDiscountType("Percentage");
         request.setDiscountValue(150);
-        request.setStartDate(new java.util.Date(2000));
-        request.setEndDate(new java.util.Date(1000));
+        request.setStartDate(java.time.LocalDate.of(2026, 1, 2));
+        request.setEndDate(java.time.LocalDate.of(2026, 1, 1));
         assertThat(fields(request)).containsExactlyInAnyOrder("percentageValid", "dateRangeValid");
         request.setDiscountType("Fixed Amount");
         request.setEndDate(null);

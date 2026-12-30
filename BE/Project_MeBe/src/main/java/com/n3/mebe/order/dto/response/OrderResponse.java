@@ -12,7 +12,7 @@ import jakarta.persistence.Column;
 import lombok.Builder;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.Instant;
 
 @Data
 public class OrderResponse {
@@ -33,7 +33,7 @@ public class OrderResponse {
     private PaymentMethod orderType;
     private PaymentStatus paymentStatus;
     private String note;
-    private Date createdAt;
-    private Date updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
     
 }

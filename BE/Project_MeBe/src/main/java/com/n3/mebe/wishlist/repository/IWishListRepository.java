@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 @Repository
@@ -29,7 +29,7 @@ public interface IWishListRepository extends JpaRepository<WishList, Integer> {
     List<WishList> findByUserUserId(int userId);
 
     @Query("SELECT w FROM WishList w WHERE w.estimatedDate <= :currentDate and w.status = :status")
-    List<WishList> findWishListsByEstimatedDate(@Param("currentDate") Date currentDate, @Param("status") WishListStatus status);
+    List<WishList> findWishListsByEstimatedDate(@Param("currentDate") Instant currentDate, @Param("status") WishListStatus status);
 
 
     @Query("SELECT w FROM WishList w WHERE w.product.productId = :productId and w.status = :status")

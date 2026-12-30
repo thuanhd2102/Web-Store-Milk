@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 
-import java.util.Date;
+import java.time.Instant;
 
 @Entity
 @Getter
@@ -35,9 +35,9 @@ public class Review {
     private String comment;
 
     @Column(name = "created_at")
-    private Date createAt;
+    private Instant createAt;
 
     @Column(name = "update_at")
-    private Date updateAt;
+    private Instant updateAt;
 
 }

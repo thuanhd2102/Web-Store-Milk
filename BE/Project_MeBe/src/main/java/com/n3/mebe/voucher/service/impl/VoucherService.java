@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import com.n3.mebe.voucher.dto.request.VoucherRequest;
 import com.n3.mebe.voucher.dto.response.VoucherResponse;
 import com.n3.mebe.voucher.entity.Voucher;
+import com.n3.mebe.shared.config.ClockConfig;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
@@ -23,7 +24,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -82,8 +83,8 @@ public class VoucherService implements IVoucherService {
             throw new AppException(ErrorCode.VOUCHER_INACTIVE);
         }
         Instant now = clock.instant();
-        if ((voucher.getStartDate() != null && now.isBefore(voucher.getStartDate().toInstant()))
-                || (voucher.getEndDate() != null && now.isAfter(voucher.getEndDate().toInstant()))) {
+        if ((voucher.getStartDate() != null && now.isBefore(voucher.getStartDate()))
+                || (voucher.getEndDate() != null && now.isAfter(voucher.getEndDate()))) {
             throw new AppException(ErrorCode.VOUCHER_EXPIRED);
         }
         if (voucher.getQuantity() < 1) {
@@ -173,9 +174,9 @@ public class VoucherService implements IVoucherService {
         voucher.setMaxDiscount(request.getMaxDiscount());
         voucher.setActive(request.isActive());
         voucher.setPublic(request.isPublic());
-        voucher.setStartDate(request.getStartDate());
-        voucher.setEndDate(request.getEndDate());
-        Date now = new Date();
+        voucher.setStartDate(startOf(request.getStartDate()));
+        voucher.setEndDate(endOf(request.getEndDate()));
+        Instant now = Instant.now();
         voucher.setCreateAt(now);
         voucher.setUpdateAt(now);
         iVoucherRepository.save(voucher);
@@ -211,10 +212,9 @@ public class VoucherService implements IVoucherService {
             voucher.setMaxDiscount(request.getMaxDiscount());
             voucher.setActive(request.isActive());
             voucher.setPublic(request.isPublic());
-            voucher.setStartDate(request.getStartDate());
-            voucher.setEndDate(request.getEndDate());
-            Date now = new Date();
-            voucher.setCreateAt(now);
+            voucher.setStartDate(startOf(request.getStartDate()));
+            voucher.setEndDate(endOf(request.getEndDate()));
+            Instant now = Instant.now();
             voucher.setUpdateAt(now);
             iVoucherRepository.save(voucher);
             check = true;
@@ -230,7 +230,7 @@ public class VoucherService implements IVoucherService {
         Voucher voucher = getVoucherById(id);
         if(voucher != null){
             voucher.setActive(status);
-            Date now = new Date();
+            Instant now = Instant.now();
             voucher.setUpdateAt(now);
             iVoucherRepository.save(voucher);
             check = true;
@@ -246,7 +246,7 @@ public class VoucherService implements IVoucherService {
         Voucher voucher = getVoucherById(id);
         if(voucher != null){
             voucher.setPublic(status);
-            Date now = new Date();
+            Instant now = Instant.now();
             voucher.setUpdateAt(now);
             iVoucherRepository.save(voucher);
             check = true;
@@ -293,4 +293,13 @@ public class VoucherService implements IVoucherService {
     }// </editor-fold>
 
 
+
+    /** Admin chọn theo ngày Việt Nam: bắt đầu từ 0 giờ, dùng được hết ngày kết thúc. */
+    private Instant startOf(LocalDate date) {
+        return date == null ? null : date.atStartOfDay(ClockConfig.BUSINESS_ZONE).toInstant();
+    }
+
+    private Instant endOf(LocalDate date) {
+        return date == null ? null : date.plusDays(1).atStartOfDay(ClockConfig.BUSINESS_ZONE).toInstant().minusSeconds(1);
+    }
 }

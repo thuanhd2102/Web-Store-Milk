@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -187,7 +187,7 @@ public class UserService implements IUserService {
     }
 
     private void save(User user) {
-        user.setUpdateAt(new Date());
+        user.setUpdateAt(Instant.now());
         userRepository.save(user);
     }
 

@@ -10,7 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Date;
+import java.time.LocalDate;
 
 
 @Data
@@ -36,7 +36,7 @@ public class UserCreateForAdminRequest {
     private String password;
     @JsonFormat(pattern = "dd/MM/yyyy") //format date
     @PastOrPresent(message = Rules.BIRTH_MSG)
-    private Date birthOfDate;
+    private LocalDate birthOfDate;
     @NotNull(message = Rules.PHONE_MSG)
     @Pattern(regexp = Rules.PHONE, message = Rules.PHONE_MSG)
     private String phoneNumber;

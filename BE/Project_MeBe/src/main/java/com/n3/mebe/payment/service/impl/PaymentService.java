@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -27,7 +27,7 @@ public class PaymentService implements IPaymentService {
         payment.setOrderId(orderId);
         payment.setAmount(amount);
         payment.setPaymentType(method);
-        Date now = new Date();
+        Instant now = Instant.now();
         payment.setCreateAt(now);
         payment.setUpdateAt(now);
         if (method.isOnline()) {
@@ -44,7 +44,7 @@ public class PaymentService implements IPaymentService {
     @Override
     @Transactional
     public void setStatus(int orderId, PaymentStatus status) {
-        Date now = new Date();
+        Instant now = Instant.now();
         for (Payment payment : paymentRepository.findByOrderId(orderId)) {
             payment.setPaymentStatus(status);
             payment.setUpdateAt(now);

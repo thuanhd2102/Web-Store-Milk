@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 @Slf4j
@@ -73,7 +73,7 @@ public class WishListService implements IWishListService {
         wishList.setQuantity(request.getQuantity());
         wishList.setTotalAmount(request.getTotalAmount());
         wishList.setEstimatedDate(nextCheck());
-        Date now = new Date();
+        Instant now = Instant.now();
         wishList.setCreatedAt(now);
         wishList.setUpdatedAt(now);
         wishListRepository.save(wishList);
@@ -97,12 +97,12 @@ public class WishListService implements IWishListService {
     @SchedulerLock(name = "wishlist-recheck", lockAtLeastFor = "PT1M")
     @Transactional
     public void updateWishListStatus() {
-        for (WishList wishList : wishListRepository.findWishListsByEstimatedDate(new Date(), WishListStatus.WAITING)) {
+        for (WishList wishList : wishListRepository.findWishListsByEstimatedDate(Instant.now(), WishListStatus.WAITING)) {
             if (isAvailable(wishList)) {
                 notifyAvailable(wishList);
             } else {
                 wishList.setEstimatedDate(nextCheck());
-                wishList.setUpdatedAt(new Date());
+                wishList.setUpdatedAt(Instant.now());
                 wishListRepository.save(wishList);
             }
         }
@@ -117,7 +117,7 @@ public class WishListService implements IWishListService {
         wishList.setStatus(WishListStatus.AVAILABLE); // nội dung mail có ghi trạng thái
         try {
             mailer.queueBackInStock(wishList);
-            wishList.setUpdatedAt(new Date());
+            wishList.setUpdatedAt(Instant.now());
         } catch (RuntimeException e) {
             log.error("Không tạo được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
             wishList.setStatus(WishListStatus.WAITING);
@@ -129,7 +129,7 @@ public class WishListService implements IWishListService {
         return wishLists.stream().map(wishListMapper::toResponse).toList();
     }
 
-    private static Date nextCheck() {
-        return new Date(System.currentTimeMillis() + RECHECK_AFTER.toMillis());
+    private static Instant nextCheck() {
+        return Instant.now().plus(RECHECK_AFTER);
     }
 }

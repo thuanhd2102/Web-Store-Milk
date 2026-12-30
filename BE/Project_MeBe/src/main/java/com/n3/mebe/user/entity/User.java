@@ -1,5 +1,7 @@
 package com.n3.mebe.user.entity;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -35,7 +37,7 @@ public class User {
      String password;
 
     @Column(name = "[birth_date]")
-     Date birthOfDate;
+     LocalDate birthOfDate;
 
      @Convert(converter = UserRole.JpaConverter.class)
      UserRole role;
@@ -50,13 +52,13 @@ public class User {
      UserStatus status;
 
     @Column(name = "created_at")
-     Date createAt;
+     Instant createAt;
 
     @Column(name = "updated_at")
-     Date updateAt;
+     Instant updateAt;
 
     @Column(name = "deleted_at")
-     Date deleteAt;
+     Instant deleteAt;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
     List<Address> listAddress = new ArrayList<>();

@@ -58,7 +58,7 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 - [x] `feature/mail-outbox`: mail ghi vào DB cùng transaction rồi gửi nền, lỗi thì tự thử lại.
 - [x] `feature/job-lock`: chạy nhiều instance thì mỗi job chỉ chạy một nơi (ShedLock).
 - [x] `feature/refresh-token`: access token ngắn hạn, refresh token trong cookie HttpOnly, đăng xuất thu hồi được.
-- [ ] `refactor/java-time`: `Instant` và `LocalDate` thay `java.util.Date`.
+- [x] `refactor/java-time`: `Instant` và `LocalDate` thay `java.util.Date`.
 - [ ] `refactor/rest-paths`: đường dẫn REST `/api/v1/...`, đường dẫn cũ vẫn chạy.
 
 ## Cách kiểm tra

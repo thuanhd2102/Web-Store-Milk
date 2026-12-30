@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 /** Luôn trả DTO: trả thẳng entity thì JSON kéo theo cả User, có hash mật khẩu. */
@@ -39,7 +39,7 @@ public class ReviewService implements IReviewService {
         review.setProduct(productService.getProductById(request.getProductId()));
         review.setRate(request.getRate());
         review.setComment(request.getComment());
-        Date now = new Date();
+        Instant now = Instant.now();
         review.setCreateAt(now);
         review.setUpdateAt(now);
         return reviewMapper.toResponse(reviewRepository.save(review));
@@ -52,7 +52,7 @@ public class ReviewService implements IReviewService {
                 .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
         review.setRate(request.getRate());
         review.setComment(request.getComment());
-        review.setUpdateAt(new Date());
+        review.setUpdateAt(Instant.now());
         return reviewMapper.toResponse(reviewRepository.save(review));
     }
 
