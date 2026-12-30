@@ -2,26 +2,33 @@ import { useEffect, useState } from "react";
 import "./AdminOrder.css";
 import { meBeSrc } from "../../../service/meBeSrc";
 import { errorMessage } from "../../../service/errorMessage";
-import { notification } from "antd";
+import { Modal, notification } from "antd";
 import Pagination from "../../../components/pagination/Pagination";
 import TrackingPopup from "../../trackingPopup/TrackingPopup";
+
+const SELECTABLE_STATUSES = ["Chờ xác nhận", "Đang được xử lý", "Đang giao", "Đã giao", "Đã hủy"];
+// Đơn đã kết thúc: BE không cho đổi trạng thái nữa
+const CLOSED_STATUSES = ["Đã giao", "Đã hủy", "Hoàn trả"];
 
 export default function AdminOrder() {
 
   /**
-   * Call API to get list order
+   * Orders of the current page, newest first (paged by the server)
    */
+  const ordersPerPage = 15;
   const [orders, setOrders] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   useEffect(() => {
-    meBeSrc.getListOrder()
+    meBeSrc.getOrderPage(currentPage - 1, ordersPerPage)
       .then((res) => {
-        setOrders(res.data);
-        // console.log(res.data);
+        setOrders(res.data.items);
+        setTotalPages(res.data.totalPages);
       })
       .catch((err) => {
-        console.log("Error fetching orders", err);
+        notification.error({ message: "Không tải được đơn hàng", description: errorMessage(err) });
       });
-  }, []);
+  }, [currentPage]);
   //-----End-----//
 
 
@@ -76,43 +83,44 @@ export default function AdminOrder() {
   //-----End-----//
 
 
-  /**
-   * Pagination
-   */
-  const [currentPage, setCurrentPage] = useState(1);
-  const ordersPerPage = 15;
-
   const handlePageChange = (pageNumber) => {
     setCurrentPage(pageNumber);
   };
-
-  const currentOrders = orders.slice((currentPage - 1) * ordersPerPage, currentPage * ordersPerPage);
-  const totalPages = Math.ceil(orders.length / ordersPerPage);
-  //-----End-----//
 
 
   /**
    * Update order status
    */
-  const handleStatusChange = (orderId, newStatus) => {
-    const payload = {
-      orderId: orderId,
-      status: newStatus
-    };
-
-    meBeSrc.putStatusOrder(payload)
-      .then(res => {
-        setOrders(prevOrders =>
-          prevOrders.map(order =>
-            order.orderId === orderId ? { ...order, status: newStatus } : order
-          )
-        );
-        window.location.reload();
-        console.log("Order status updated from AdminOrder", res.data);
+  const saveStatus = (orderId, newStatus) => {
+    meBeSrc.putStatusOrder({ orderId, status: newStatus })
+      .then(() => {
+        const apply = (order) => (order?.orderId === orderId ? { ...order, status: newStatus } : order);
+        setOrders((prev) => prev.map(apply));
+        setSearchedOrder(apply);
+        notification.success({ message: "Đã đổi trạng thái đơn" });
       })
       .catch(err => {
         notification.error({ message: "Không đổi được trạng thái đơn", description: errorMessage(err) });
       });
+  };
+
+  // Giao xong hoặc huỷ là không đổi lại được nữa nên phải hỏi trước
+  const CONFIRM = {
+    "Đã hủy": "Hủy đơn này? Hàng sẽ được trả về kho và không mở lại đơn được.",
+    "Đã giao": "Đánh dấu đã giao? Đơn được tính là đã thanh toán và không đổi lại được.",
+  };
+
+  const handleStatusChange = (orderId, newStatus) => {
+    if (!CONFIRM[newStatus]) {
+      saveStatus(orderId, newStatus);
+      return;
+    }
+    Modal.confirm({
+      title: CONFIRM[newStatus],
+      okText: "Đồng ý",
+      cancelText: "Không",
+      onOk: () => saveStatus(orderId, newStatus),
+    });
   };
   //-----End-----//
 
@@ -144,59 +152,30 @@ export default function AdminOrder() {
           </thead>
 
           <tbody>
-            {searchedOrder ? (
-              <tr key={searchedOrder.orderId}>
-                <td>{searchedOrder.orderId}</td>
-                <td style={{ textAlign: "left" }}>{searchedOrder?.firstName} {searchedOrder?.lastName}</td>
-                <td style={{ textAlign: "left" }}>{searchedOrder?.email}</td>
-                <td>{new Date(searchedOrder.createdAt).toLocaleDateString()}</td>
+            {(searchedOrder ? [searchedOrder] : orders).map((order) => (
+              <tr key={order.orderId}>
+                <td>{order.orderId}</td>
+                <td style={{ textAlign: "left" }}>{order.firstName} {order.lastName}</td>
+                <td style={{ textAlign: "left" }}>{order.email}</td>
+                <td>{new Date(order.createdAt).toLocaleDateString()}</td>
                 <td>
                   <select
                     className="custom-select"
-                    value={searchedOrder.status}
-                    onChange={(e) => handleStatusChange(searchedOrder.orderId, e.target.value)}
+                    value={order.status}
+                    disabled={CLOSED_STATUSES.includes(order.status)}
+                    onChange={(e) => handleStatusChange(order.orderId, e.target.value)}
                   >
-                    <option value="Chờ xác nhận">Chờ xác nhận</option>
-                    <option value="Đang được xử lý">Đang được xử lý</option>
-                    <option value="Đang giao">Đang giao</option>
-                    <option value="Đã giao">Đã giao</option>
-                    <option value="Đã hủy">Đã hủy</option>
+                    {!SELECTABLE_STATUSES.includes(order.status) && <option value={order.status}>{order.status}</option>}
+                    {SELECTABLE_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                 </td>
                 <td>
-                  <a className="view btn btn-warning btn-sm" onClick={() => handleOrderDetail(searchedOrder.orderId)}>
+                  <a className="view btn btn-warning btn-sm" onClick={() => handleOrderDetail(order.orderId)}>
                     <i className="fa-solid fa-eye"></i>
                   </a>
                 </td>
               </tr>
-            ) : (
-              currentOrders.map((order, index) => (
-                <tr key={index}>
-                  <td>{order.orderId}</td>
-                  <td style={{ textAlign: "left" }}>{order?.firstName} {order?.lastName}</td>
-                  <td style={{ textAlign: "left" }}>{order?.email}</td>
-                  <td>{new Date(order.createdAt).toLocaleDateString()}</td>
-                  <td>
-                    <select
-                      className="custom-select"
-                      value={order.status}
-                      onChange={(e) => handleStatusChange(order.orderId, e.target.value)}
-                    >
-                      <option value="Chờ xác nhận">Chờ xác nhận</option>
-                      <option value="Đang được xử lý">Đang được xử lý</option>
-                      <option value="Đang giao">Đang giao</option>
-                      <option value="Đã giao">Đã giao</option>
-                      <option value="Đã hủy">Đã hủy</option>
-                    </select>
-                  </td>
-                  <td>
-                    <a className="view btn btn-warning btn-sm" onClick={() => handleOrderDetail(order.orderId)}>
-                      <i className="fa-solid fa-eye"></i>
-                    </a>
-                  </td>
-                </tr>
-              ))
-            )}
+            ))}
           </tbody>
         </table>
       </div>

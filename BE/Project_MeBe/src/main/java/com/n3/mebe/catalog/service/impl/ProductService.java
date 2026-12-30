@@ -28,6 +28,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ProductService implements IProductService {
 
     private static final String IMAGE_FOLDER = "Product";
@@ -81,6 +82,7 @@ public class ProductService implements IProductService {
      * phiếu kho và đơn hàng, form mở từ trước không được ghi đè.
      */
     @Override
+    @Transactional
     public boolean updateProduct(int id, MultipartFile file, ProductRequest request) {
         Product product = productRepository.findById(id).
                 orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NO_EXIST));
@@ -104,6 +106,7 @@ public class ProductService implements IProductService {
 
     // <editor-fold default state="collapsed" desc="Set Status Product">
     @Override
+    @Transactional
     public boolean setStatus(int prId, ProductStatus status) {
 
         Product product = getProductById(prId);
@@ -115,6 +118,7 @@ public class ProductService implements IProductService {
 
     // <editor-fold default state="collapsed" desc="Delete Product">
     @Override
+    @Transactional
     public void deleteProduct(int id) {
         Product product = getProductById(id);
         product.setStatus(ProductStatus.DISCONTINUED);
@@ -124,21 +128,17 @@ public class ProductService implements IProductService {
 
     // <editor-fold default state="collapsed" desc="Delete Product">
     @Override
+    @Transactional
     public void deleteProductReal(int id) {
         productRepository.deleteById(id);
     }// </editor-fold>
 
 
-    @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Ho_Chi_Minh") // Chạy hàng ngày vào lúc nửa đêm
-    @Transactional // job chạy ngoài HTTP request -> không có OSIV, cần transaction để lazy-load
+    /** Mỗi nửa đêm rà lại nhãn "Hết hàng". Sản phẩm ngừng bán giữ nguyên. */
+    @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Ho_Chi_Minh")
+    @Transactional
     public void updateProductStatus() {
-        Date currentDate = new Date();
-        List<Product> productList = productRepository.findAllByOrderByQuantityOut();
-        for (Product product : productList) {
-            product.setStatus(ProductStatus.OUT_OF_STOCK);
-            product.setUpdateAt(currentDate);
-            productRepository.save(product);
-        }
+        productRepository.markAllEmpty(ProductStatus.IN_STOCK, ProductStatus.OUT_OF_STOCK);
     }
 
     /**

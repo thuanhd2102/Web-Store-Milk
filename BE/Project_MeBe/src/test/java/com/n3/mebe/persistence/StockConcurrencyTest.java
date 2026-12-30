@@ -166,6 +166,20 @@ class StockConcurrencyTest {
         assertThat(product.getStatus()).isEqualTo(ProductStatus.IN_STOCK);
     }
 
+    /** Huỷ đơn của sản phẩm đã ngừng bán: hàng về kho nhưng web không tự bán lại. */
+    @Test
+    void returnSale_keepsDiscontinuedProductOffTheShelf() {
+        int productId = saveProduct(1).getProductId();
+        tx.executeWithoutResult(s -> stockService.sellOnline(Map.of(productId, 1), "DH1"));
+        jdbc.update("UPDATE product SET [status] = ? WHERE product_id = ?", ProductStatus.DISCONTINUED.getLabel(), productId);
+
+        tx.executeWithoutResult(s -> stockService.returnSale(online, Map.of(productId, 1), "DH1"));
+
+        Product product = productRepository.findById(productId).orElseThrow();
+        assertThat(product.getQuantity()).isEqualTo(1);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.DISCONTINUED);
+    }
+
     @Test
     void staleProductEdit_afterStockChanged_isRejectedByVersion() {
         Product stale = saveProduct(10); // admin mở form sửa sản phẩm với bản này

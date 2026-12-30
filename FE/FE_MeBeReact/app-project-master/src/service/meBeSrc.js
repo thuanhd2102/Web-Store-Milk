@@ -138,6 +138,11 @@ export const meBeSrc = {
         return https.get(`/order/list`);
     },
 
+    /** @param page bắt đầu từ 0. Trả về { items, page, size, totalItems, totalPages } */
+    getOrderPage: (page, size) => {
+        return https.get(`/order/page`, { params: { page, size } });
+    },
+
     getSearchOrderByCode: (code) => {
         return https.get(`/order/code=${code}`);
     },

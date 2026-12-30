@@ -38,9 +38,10 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 
 ## 3. Dịch vụ gọn, dữ liệu trả về trong service (`refactor/service-layer`)
 
-- [ ] Service đọc có `@Transactional(readOnly = true)`, service ghi có `@Transactional`; tắt `open-in-view`.
-- [ ] Trang đơn hàng của admin phân trang ở server.
-- [ ] Bỏ code chết, `printStackTrace`, `System.out`; tắt in SQL mặc định.
+- [x] Service đọc có `@Transactional(readOnly = true)`, service ghi có `@Transactional`; tắt `open-in-view`.
+- [x] Trang đơn hàng của admin phân trang ở server.
+- [x] Bỏ code chết, `printStackTrace`, `System.out`; tắt in SQL mặc định.
+- [x] Sản phẩm ngừng bán không tự mở bán lại khi huỷ đơn hoặc khi job nửa đêm chạy.
 
 ## 4. Quan sát hệ thống (`feature/observability`)
 

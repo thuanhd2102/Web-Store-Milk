@@ -54,9 +54,6 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
 
     List<Product> findAllByOrderByTotalSoldDesc();
 
-    @Query("SELECT p FROM Product p WHERE p.quantity = 0")
-    List<Product> findAllByOrderByQuantityOut();
-
     /**
      * Trừ kho nguyên tử: chỉ trừ khi còn đủ hàng. Trả về số dòng bị ảnh hưởng (0 = không đủ hàng).
      * DB khoá dòng trong lúc UPDATE nên 2 request đồng thời không thể cùng bán quá tồn kho.
@@ -68,13 +65,12 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
             + "WHERE p.productId = :id AND p.quantity >= :qty")
     int reserveStock(@Param("id") int productId, @Param("qty") int quantity);
 
-    /** Trả hàng về kho (huỷ đơn), đặt lại trạng thái "Còn hàng". */
+    /** Trả hàng về kho (huỷ đơn). Trạng thái đổi bằng markStatusWhenRestocked, để sản phẩm ngừng bán không tự mở bán lại. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Product p SET p.quantity = p.quantity + :qty, p.totalSold = p.totalSold - :qty, "
-            + "p.status = :status, p.version = p.version + 1 "
+            + "p.version = p.version + 1 "
             + "WHERE p.productId = :id")
-    int releaseStock(@Param("id") int productId, @Param("qty") int quantity,
-                     @Param("status") ProductStatus inStock);
+    int releaseStock(@Param("id") int productId, @Param("qty") int quantity);
 
     /** Cộng/trừ số bán được trên web, không đụng số đã bán. Trả về 0 nếu không đủ hàng. */
     @Modifying(flushAutomatically = true)

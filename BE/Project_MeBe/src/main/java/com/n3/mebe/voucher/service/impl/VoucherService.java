@@ -28,6 +28,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class VoucherService implements IVoucherService {
 
 
@@ -147,6 +148,7 @@ public class VoucherService implements IVoucherService {
 
     // <editor-fold default state="collapsed" desc="Create Voucher">
     @Override
+    @Transactional
     public boolean createVoucher(VoucherRequest request) {
         Voucher voucher = new Voucher();
 
@@ -182,6 +184,7 @@ public class VoucherService implements IVoucherService {
 
     // <editor-fold default state="collapsed" desc="Update Voucher">
     @Override
+    @Transactional
     public boolean updateVoucher(int id, VoucherRequest request) {
         Voucher voucher = getVoucherById(id);
         boolean check = false;
@@ -221,6 +224,7 @@ public class VoucherService implements IVoucherService {
 
     // <editor-fold default state="collapsed" desc="Set Active">
     @Override
+    @Transactional
     public boolean setActive(int id, boolean status) {
         boolean check = false;
         Voucher voucher = getVoucherById(id);
@@ -236,6 +240,7 @@ public class VoucherService implements IVoucherService {
 
     // <editor-fold default state="collapsed" desc="Set Public">
     @Override
+    @Transactional
     public boolean setPublic(int id, boolean status) {
         boolean check = false;
         Voucher voucher = getVoucherById(id);
@@ -251,6 +256,7 @@ public class VoucherService implements IVoucherService {
 
     // <editor-fold default state="collapsed" desc="Delete Voucher">
     @Override
+    @Transactional
     public void deleteVoucher(int id) {
         iVoucherRepository.deleteById(id);
     }// </editor-fold>

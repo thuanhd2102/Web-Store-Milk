@@ -14,6 +14,7 @@ import com.n3.mebe.inventory.entity.StockTransferStatus;
 import com.n3.mebe.inventory.entity.Warehouse;
 import com.n3.mebe.inventory.repository.IStockTransferRepository;
 import com.n3.mebe.shared.dto.PageResponse;
+import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.security.CurrentUser;
@@ -52,7 +53,7 @@ public class StockTransferService {
         boolean all = scope.isAll();
         Set<Integer> branchIds = all ? Set.of() : scope.branchIds();
         return PageResponse.of(transferRepository.search(status, all, branchIds.isEmpty() ? Set.of(-1) : branchIds,
-                StockAdminService.pageable(page, size)).map(this::toResponse));
+                Paging.of(page, size)).map(this::toResponse));
     }
 
     @Transactional

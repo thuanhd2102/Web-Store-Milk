@@ -3,6 +3,7 @@ package com.n3.mebe.iam.service;
 import com.n3.mebe.iam.dto.AuditResponse;
 import com.n3.mebe.iam.dto.MyPermissionsResponse;
 import com.n3.mebe.shared.dto.PageResponse;
+import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.iam.dto.PermissionGroupResponse;
 import com.n3.mebe.iam.entity.IamAudit;
 import com.n3.mebe.iam.entity.IamPermission;
@@ -26,7 +27,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class IamQueryService {
 
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final IIamPermissionRepository permissionRepository;
     private final IIamAuditRepository auditRepository;
@@ -49,7 +49,7 @@ public class IamQueryService {
 
     @Transactional(readOnly = true)
     public PageResponse<AuditResponse> audit(String targetType, String targetId, int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        PageRequest pageable = Paging.of(page, size);
         Page<IamAudit> result = StringUtils.hasText(targetType) && StringUtils.hasText(targetId)
                 ? auditRepository.findByTargetTypeAndTargetIdOrderByCreatedAtDescAuditIdDesc(
                         targetType.toUpperCase(), targetId, pageable)
