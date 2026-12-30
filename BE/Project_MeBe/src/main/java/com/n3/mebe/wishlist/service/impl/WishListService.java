@@ -1,5 +1,6 @@
 package com.n3.mebe.wishlist.service.impl;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
 import com.n3.mebe.catalog.service.IProductService;
@@ -93,6 +94,7 @@ public class WishListService implements IWishListService {
 
     /** Mỗi nửa đêm xem lại các yêu cầu tới hẹn; phòng khi lần báo lúc nhập kho bị lỗi. */
     @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Ho_Chi_Minh")
+    @SchedulerLock(name = "wishlist-recheck", lockAtLeastFor = "PT1M")
     @Transactional
     public void updateWishListStatus() {
         for (WishList wishList : wishListRepository.findWishListsByEstimatedDate(new Date(), WishListStatus.WAITING)) {

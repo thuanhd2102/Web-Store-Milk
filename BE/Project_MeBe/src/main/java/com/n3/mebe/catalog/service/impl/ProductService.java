@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.service.impl;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.data.domain.Sort;
 import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.dto.PageResponse;
@@ -139,6 +140,7 @@ public class ProductService implements IProductService {
 
     /** Mỗi nửa đêm rà lại nhãn "Hết hàng". Sản phẩm ngừng bán giữ nguyên. */
     @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Ho_Chi_Minh")
+    @SchedulerLock(name = "product-status", lockAtLeastFor = "PT1M")
     @Transactional
     public void updateProductStatus() {
         productRepository.markAllEmpty(ProductStatus.IN_STOCK, ProductStatus.OUT_OF_STOCK);
