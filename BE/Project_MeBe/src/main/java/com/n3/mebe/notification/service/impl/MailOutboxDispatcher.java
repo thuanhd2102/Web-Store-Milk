@@ -1,5 +1,6 @@
 package com.n3.mebe.notification.service.impl;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import com.n3.mebe.notification.entity.OutboxMail;
 import com.n3.mebe.notification.entity.OutboxStatus;
 import com.n3.mebe.notification.repository.IOutboxMailRepository;
@@ -37,6 +38,7 @@ class MailOutboxDispatcher {
 
     private final Clock clock;
 
+    /** Không cần @SchedulerLock: từng mail đã có claim(), nên nhiều instance chia nhau gửi được. */
     @Scheduled(initialDelayString = "${mail.outbox.interval}", fixedDelayString = "${mail.outbox.interval}")
     public void sendDue() {
         for (long id : outbox.findDue(OutboxStatus.PENDING, now(), Limit.of(BATCH_SIZE))) {
@@ -49,6 +51,7 @@ class MailOutboxDispatcher {
 
     /** Nội dung mail có tên, địa chỉ của khách nên không giữ mãi. */
     @Scheduled(cron = "0 30 3 * * ?", zone = "Asia/Ho_Chi_Minh")
+    @SchedulerLock(name = "mail-outbox-cleanup", lockAtLeastFor = "PT1M")
     public void deleteOldMails() {
         outbox.deleteOlderThan(OutboxStatus.SENT, now().minus(KEEP_SENT));
     }

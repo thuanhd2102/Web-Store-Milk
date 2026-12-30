@@ -368,4 +368,27 @@ class ProjectMeBeApplicationTests {
         assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isEqualTo(1);
         assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isZero();
     }
+
+    @Autowired
+    private com.n3.mebe.wishlist.service.impl.WishListService wishListJobs;
+    @Autowired
+    private net.javacrumbs.shedlock.core.LockProvider lockProvider;
+
+    /** Khoá job (V9): instance khác đang giữ khoá thì job bị bỏ qua; nhả ra thì chạy được. */
+    @Test
+    void scheduledJob_isSkippedWhileAnotherInstanceHoldsTheLock() {
+        jdbcTemplate.update("INSERT INTO wishlist (user_id, product_id, quantity, [status], estimated_date) "
+                + "SELECT TOP 1 (SELECT TOP 1 user_id FROM [user]), product_id, 1000000, ?, '2020-01-01' FROM product",
+                com.n3.mebe.wishlist.entity.WishListStatus.WAITING.getLabel());
+        String overdue = "SELECT COUNT(*) FROM wishlist WHERE quantity = 1000000 AND estimated_date < '2021-01-01'";
+        var other = lockProvider.lock(new net.javacrumbs.shedlock.core.LockConfiguration(java.time.Instant.now(),
+                "wishlist-recheck", java.time.Duration.ofMinutes(5), java.time.Duration.ZERO)).orElseThrow();
+
+        wishListJobs.updateWishListStatus();
+        assertThat(jdbcTemplate.queryForObject(overdue, Integer.class)).isEqualTo(1);
+
+        other.unlock();
+        wishListJobs.updateWishListStatus();
+        assertThat(jdbcTemplate.queryForObject(overdue, Integer.class)).isZero();
+    }
 }

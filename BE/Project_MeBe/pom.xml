@@ -51,6 +51,18 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- Chạy nhiều instance: mỗi @Scheduled chỉ chạy ở một nơi -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>7.13.0</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>7.13.0</version>
+        </dependency>
+
         <!-- Tài liệu API tại /swagger-ui.html, bật bằng API_DOCS_ENABLED=true -->
         <dependency>
             <groupId>org.springdoc</groupId>
