@@ -41,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Map;
@@ -152,6 +153,10 @@ public class OrderService implements IOrderService {
         order.setPaymentStatus(cod ? PaymentStatus.UNPAID : PaymentStatus.PAID);
         order.setOrderType(paymentMethod);
         order.setVoucher(voucher != null ? voucher.voucher() : null);
+        order.setVoucherCode(voucher != null ? voucher.voucher().getVoucherCode() : null);
+        order.setSubtotal(cart.subtotal());
+        order.setDiscountAmount(quote.discount());
+        order.setShippingFee(BigDecimal.ZERO); // chưa thu phí giao hàng
         order.setTotalAmount(quote.total());
         order.setShipAddress(request.getShipAddress());
         order.setNote(request.getNote());
@@ -169,6 +174,8 @@ public class OrderService implements IOrderService {
             OrderDetail detail = new OrderDetail();
             detail.setOrder(order);
             detail.setProduct(line.product());
+            detail.setProductName(line.product().getName());
+            detail.setProductImage(line.product().getImages());
             detail.setQuantity(line.quantity());
             detail.setPrice(line.price());
             detail.setSalePrice(line.unitPrice());

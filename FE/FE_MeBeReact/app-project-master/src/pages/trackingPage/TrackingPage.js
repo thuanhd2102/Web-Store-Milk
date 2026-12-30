@@ -3,6 +3,7 @@ import "./TrackingPage.css";
 import { NavLink } from "react-router-dom";
 import TrackingHeader from "../../components/trackingHeader/TrackingHeader";
 import { meBeSrc } from "../../service/meBeSrc";
+import { formatVnd, paidPrice } from "../../service/orderMoney";
 import { jwtDecode } from "jwt-decode";
 import TrackingCancel from "./TrackingCancel";
 import { useNavigate } from "react-router-dom";
@@ -126,7 +127,7 @@ export default function TrackingPage() {
                                         </div>
                                     </div>
                                     <div className="right">
-                                        <p>{(item.quantity * item.price).toLocaleString('vi-VN')}đ</p>
+                                        <p>{formatVnd(item.quantity * paidPrice(item))}</p>
                                     </div>
                                 </div>
                             </NavLink>
@@ -136,7 +137,7 @@ export default function TrackingPage() {
                             <div className="total">
                                 <span>Tổng giá tiền: </span>
                                 <span>
-                                    {order.items.reduce((total, item) => total + item.price * item.quantity, 0).toLocaleString()}đ
+                                    {formatVnd(order.totalAmount)}
                                 </span>
                             </div>
                             <div className="btn">

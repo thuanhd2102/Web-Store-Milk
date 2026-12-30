@@ -29,7 +29,17 @@ public class OrderResponse {
     private String orderCode;
     private String shipAddress;
     private OrderStatus status;
+    /** Null với đơn cũ không rõ số. */
+    private BigDecimal subtotal;
+
+    private BigDecimal discountAmount;
+
+    private BigDecimal shippingFee;
+
     private BigDecimal totalAmount;
+
+    /** Mã voucher lúc mua. */
+    private String voucherCode;
     private PaymentMethod orderType;
     private PaymentStatus paymentStatus;
     private String note;

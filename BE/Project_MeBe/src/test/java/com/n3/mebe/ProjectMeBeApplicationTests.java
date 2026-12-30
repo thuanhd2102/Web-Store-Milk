@@ -122,6 +122,18 @@ class ProjectMeBeApplicationTests {
         assertThat(products).isPositive();
     }
 
+    /** V11 trên đơn có sẵn: lấy được tên hàng; tiền của đơn mẫu không khớp các dòng nên để trống, không bịa. */
+    @Test
+    void orderSnapshotMigration_backfillsOldOrders() {
+        Map<String, Object> line = jdbcTemplate.queryForMap("""
+                SELECT d.product_name, p.[name] FROM order_detail d
+                JOIN [order] o ON o.order_id = d.order_id JOIN product p ON p.product_id = d.product_id
+                WHERE o.order_code = 'ORD002'""");
+        assertThat(line.get("product_name")).isEqualTo(line.get("name"));
+        assertThat(jdbcTemplate.queryForMap("SELECT subtotal, discount_amount, shipping_fee FROM [order] WHERE order_code = 'ORD002'")
+                .values()).containsOnlyNulls();
+    }
+
     @Autowired
     private com.n3.mebe.inventory.service.IStockService stockService;
     @Autowired

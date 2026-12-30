@@ -99,7 +99,7 @@ class RepositoryQueryTest {
         startCounting();
 
         List<Order> orders = orderRepository.findWithDetailsByUserId(user.getUserId());
-        orders.forEach(o -> o.getOrderDetails().forEach(d -> d.getProduct().getName()));
+        orders.forEach(o -> o.getOrderDetails().forEach(d -> d.getProduct().getSlug()));
 
         assertThat(orders).hasSize(2); // DISTINCT: không bị nhân bản theo số chi tiết
         assertThat(orders.get(0).getOrderDetails()).hasSize(2);
@@ -250,6 +250,7 @@ class RepositoryQueryTest {
         OrderDetail detail = new OrderDetail();
         detail.setOrder(order);
         detail.setProduct(product);
+        detail.setProductName(product.getName());
         detail.setQuantity(1);
         detail.setPrice(new BigDecimal("50000"));
         em.persist(detail);

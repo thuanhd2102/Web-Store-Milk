@@ -27,7 +27,11 @@ public class OrderMapper {
         response.setOrderCode(order.getOrderCode());
         response.setShipAddress(order.getShipAddress());
         response.setStatus(order.getStatus());
+        response.setSubtotal(order.getSubtotal());
+        response.setDiscountAmount(order.getDiscountAmount());
+        response.setShippingFee(order.getShippingFee());
         response.setTotalAmount(order.getTotalAmount());
+        response.setVoucherCode(order.getVoucherCode());
         response.setOrderType(order.getOrderType());
         response.setPaymentStatus(order.getPaymentStatus());
         response.setNote(order.getNote());

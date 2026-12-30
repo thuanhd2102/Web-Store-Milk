@@ -140,6 +140,7 @@ class OrderServiceTest {
         when(userService.getUserById(5)).thenReturn(user);
         givenCart(request, line(10, "100000", null, 3));
         Voucher voucher = new Voucher();
+        voucher.setVoucherCode("GIAM30");
         when(voucherService.applyForOrder(7, new BigDecimal("300000"), 5))
                 .thenReturn(new VoucherDiscount(voucher, new BigDecimal("30000")));
 
@@ -148,6 +149,9 @@ class OrderServiceTest {
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo("270000");
         assertThat(order.getVoucher()).isSameAs(voucher);
+        assertThat(order.getVoucherCode()).isEqualTo("GIAM30");
+        assertThat(order.getSubtotal()).isEqualByComparingTo("300000");
+        assertThat(order.getDiscountAmount()).isEqualByComparingTo("30000");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(order.getUser()).isSameAs(user);

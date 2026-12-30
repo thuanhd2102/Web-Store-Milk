@@ -92,7 +92,7 @@ public class OrderQueryService implements IOrderQueryService {
     public OrderTrackingResponse getTracking(int userId) {
         // 1 query lấy đơn + chi tiết + sản phẩm
         return new OrderTrackingResponse(userId, orderRepository.findWithDetailsByUserId(userId).stream()
-                .map(o -> new TrackedOrder(o.getOrderId(), o.getStatus(), o.getCreatedAt(),
+                .map(o -> new TrackedOrder(o.getOrderId(), o.getStatus(), o.getCreatedAt(), o.getTotalAmount(),
                         o.getOrderDetails().stream().map(OrderQueryService::toTrackedItem).toList()))
                 .toList());
     }
@@ -110,7 +110,8 @@ public class OrderQueryService implements IOrderQueryService {
     private static TrackedItem toTrackedItem(OrderDetail detail) {
         Product product = detail.getProduct();
         return new TrackedItem(detail.getOdId(),
-                new TrackedProduct(product.getProductId(), product.getSlug(), product.getName(), product.getImages()),
+                new TrackedProduct(product.getProductId(), product.getSlug(), detail.getProductName(),
+                        detail.getProductImage()),
                 detail.getQuantity(), detail.getPrice(), detail.getSalePrice());
     }
 }
