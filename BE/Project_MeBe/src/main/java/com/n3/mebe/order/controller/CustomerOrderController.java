@@ -19,13 +19,13 @@ public class CustomerOrderController {
     private final IOrderQueryService orderQueryService;
 
     @PreAuthorize("@access.isSelfOr(#userId, 'order:read:all')")
-    @GetMapping("/order/userId={userId}")
+    @GetMapping({"/api/v1/users/{userId}/orders", "/order/userId={userId}"})
     public List<OrderResponse> getOrdersOfUser(@PathVariable("userId") int userId) {
         return orderQueryService.getOrdersOfUser(userId);
     }
 
     @PreAuthorize("@access.isSelfOr(#userId, 'user:read:all')")
-    @GetMapping("/user/tracking/{userId}")
+    @GetMapping({"/api/v1/users/{userId}/order-tracking", "/user/tracking/{userId}"})
     public OrderTrackingResponse getTracking(@PathVariable("userId") int userId) {
         return orderQueryService.getTracking(userId);
     }

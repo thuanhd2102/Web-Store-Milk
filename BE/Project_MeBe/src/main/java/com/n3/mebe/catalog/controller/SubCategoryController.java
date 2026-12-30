@@ -22,7 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/sub_category")
 @RequiredArgsConstructor
 public class SubCategoryController  {
 
@@ -31,7 +30,7 @@ public class SubCategoryController  {
 
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @PostMapping(value = "/create_sub_cate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = {"/api/v1/sub-categories", "/sub_category/create_sub_cate"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createCategory(
             @RequestPart( value ="img1" , required = false) MultipartFile img1,
             @RequestPart( value ="img2" , required = false) MultipartFile img2,
@@ -53,7 +52,7 @@ public class SubCategoryController  {
     }
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @PutMapping(value = "/update_sub_cate/subId={id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(value = {"/api/v1/sub-categories/{id}", "/sub_category/update_sub_cate/subId={id}"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateCategory(
             @PathVariable("id") int subId,
             @RequestPart( value ="img1" , required = false) MultipartFile img1,
@@ -76,7 +75,7 @@ public class SubCategoryController  {
     }
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @DeleteMapping("/delete/subId={id}")
+    @DeleteMapping({"/api/v1/sub-categories/{id}", "/sub_category/delete/subId={id}"})
     public ResponseEntity<?> deleteSubCategory(@PathVariable("id") int id){
         subCategoryService.deleteSubCategory(id);
         ResponseData  responseData  = new ResponseData();
@@ -92,25 +91,25 @@ public class SubCategoryController  {
      *
      */
 
-    @GetMapping("/list_all")
+    @GetMapping({"/api/v1/sub-categories", "/sub_category/list_all"})
     List<SubCategoryResponse> listAll() {
         return subCategoryService.getSubCategoriesResponse();
     }
 
     // get list SubCate bu Cate name
-    @GetMapping("/list/{cate}")
+    @GetMapping({"/api/v1/sub-categories/category/{cate}", "/sub_category/list/{cate}"})
     List<SubCategoryResponse> listByNameCategory(@PathVariable("cate") String cate) {
         return subCategoryService.getSubCategoriesResponse(cate);
     }
 
     // get SubCate by slug
-    @GetMapping("/{slug}")
+    @GetMapping({"/api/v1/sub-categories/slug/{slug}", "/sub_category/{slug}"})
     List<SubCategoryResponse> getSubCategoryBySlug(@PathVariable("slug") String slug) {
         return subCategoryService.getSubCategoriesBySlug(slug);
     }
 
     //get SubCate by Id
-    @GetMapping("/sub_cateId={id}")
+    @GetMapping({"/api/v1/sub-categories/{id}", "/sub_category/sub_cateId={id}"})
     SubCategoryResponse getCategoryByID(@PathVariable("id") int subCateId) {
         return subCategoryService.getSubCategoriesByIdResponse(subCateId);
     }

@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/wishlist")
 @RequiredArgsConstructor
 public class WishListController {
 
@@ -25,7 +24,7 @@ public class WishListController {
      *
      */
     @PreAuthorize("@access.isSelfOr(#wishListRequest.userId, 'user:update:all')")
-    @PostMapping("/create")
+    @PostMapping({"/api/v1/wishlists", "/wishlist/create"})
     String createWishList(@Valid @RequestBody WishListRequest wishListRequest) {
         String msg;
         
@@ -44,20 +43,20 @@ public class WishListController {
      */
 
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/wishlists", "/wishlist/list"})
     List<WishListResponse> getWishList() {
         return wishListService.getWishListResponsesAll();
     }
 
     @PreAuthorize("@access.isSelfOr(#id, 'user:read:all')")
-    @GetMapping("/userId={id}")
+    @GetMapping({"/api/v1/users/{id}/wishlists", "/wishlist/userId={id}"})
     List<WishListResponse> getWishList(@PathVariable("id") int id) {
         return wishListService.getWishListResponse(id);
     }
 
     // Có email, số điện thoại của từng khách
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/productId={id}")
+    @GetMapping({"/api/v1/wishlists/product/{id}", "/wishlist/productId={id}"})
     List<WishListResponse> getWishListByWLId(@PathVariable("id") int productId) {
         return wishListService.getWishListResponseByProductID(productId);
     }

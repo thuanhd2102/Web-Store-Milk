@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/category")
 @RequiredArgsConstructor
 public class CategoryController {
 
@@ -31,7 +30,7 @@ public class CategoryController {
      */
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @PostMapping("/create_cate")
+    @PostMapping({"/api/v1/categories", "/category/create_cate"})
     public ResponseEntity<?> createCategory(@Valid @RequestBody CategoryRequest request) {
         boolean check = categoryService.createCategory(request);
         ResponseData responseData = new ResponseData();
@@ -48,7 +47,7 @@ public class CategoryController {
     }
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @PutMapping("/update_cate/cateId={id}")
+    @PutMapping({"/api/v1/categories/{id}", "/category/update_cate/cateId={id}"})
     public ResponseEntity<?> updateCategory(@PathVariable("id") int id, @Valid @RequestBody CategoryRequest request) {
         boolean check = categoryService.updateCategory(id,request);
         ResponseData responseData = new ResponseData();
@@ -65,7 +64,7 @@ public class CategoryController {
     }
 
     @PreAuthorize("hasAuthority('category:manage')")
-    @DeleteMapping("/delete_cate/cateId={id}")
+    @DeleteMapping({"/api/v1/categories/{id}", "/category/delete_cate/cateId={id}"})
     public String deleteCategory(@PathVariable("id") int id) {
         categoryService.deleteCategory(id);
         return "Xóa thành công";
@@ -76,17 +75,17 @@ public class CategoryController {
      *
      */
 
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/categories", "/category/list"})
     List<CategoryResponse> list() {
         return categoryService.getListCategory();
     }
 
-    @GetMapping("/slug={slug}")
+    @GetMapping({"/api/v1/categories/slug/{slug}", "/category/slug={slug}"})
     CategoryResponse getCategoryBySlug(@PathVariable("slug") String slug) {
         return categoryService.getCategoryBySlug(slug);
     }
 
-    @GetMapping("/cateId={id}")
+    @GetMapping({"/api/v1/categories/{id}", "/category/cateId={id}"})
     CategoryResponse getCategoryByID(@PathVariable("id") int cateId) {
         return categoryService.getCategoryByIdResponse(cateId);
     }

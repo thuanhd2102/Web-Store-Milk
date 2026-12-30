@@ -12,13 +12,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/forgot_password")
 @RequiredArgsConstructor
 public class ForgotPasswordController {
     private final ForgotPasswordService forgotPasswordService;
 
     @RateLimit(name = "forgot-password", max = 5, windowSeconds = 600)
-    @PostMapping("/email")
+    @PostMapping({"/api/v1/auth/forgot-password", "/forgot_password/email"})
     ResponseEntity<Boolean> createSendEmail(
             @RequestParam @NotBlank(message = Rules.EMAIL_REQUIRED) @Email(message = Rules.EMAIL_MSG) String email) {
         forgotPasswordService.sendTemporaryPassword(email);

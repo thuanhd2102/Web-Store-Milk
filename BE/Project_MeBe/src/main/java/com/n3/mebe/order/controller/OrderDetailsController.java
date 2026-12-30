@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/order_details")
 @RequiredArgsConstructor
 public class OrderDetailsController {
 
@@ -23,7 +22,7 @@ public class OrderDetailsController {
      */
 
     @PreAuthorize("@access.can('order:read', 'order', #orderId)")
-    @GetMapping("/list/orderId={id}")
+    @GetMapping({"/api/v1/orders/{id}/details", "/order_details/list/orderId={id}"})
     List<OrderDetailsResponse> getListOrderDetailsByOrderId(@PathVariable("id") int orderId) {
         return orderQueryService.getOrderDetailsById(orderId);
     }

@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/voucher")
 @RequiredArgsConstructor
 public class VoucherController {
 
@@ -32,7 +31,7 @@ public class VoucherController {
 
     // Tạo voucher
     @PreAuthorize("hasAuthority('voucher:manage')")
-    @PostMapping("/create")
+    @PostMapping({"/api/v1/vouchers", "/voucher/create"})
     ResponseEntity<ResponseData> createVoucher(@Valid @RequestBody VoucherRequest request) {
         boolean check = iVoucherService.createVoucher(request);
         ResponseData responseData = new ResponseData();
@@ -50,7 +49,7 @@ public class VoucherController {
 
     // Update voucher
     @PreAuthorize("hasAuthority('voucher:manage')")
-    @PutMapping("/update/vId={id}")
+    @PutMapping({"/api/v1/vouchers/{id}", "/voucher/update/vId={id}"})
     ResponseEntity<ResponseData> updateVoucher(@PathVariable("id") int id, @Valid @RequestBody VoucherRequest request) {
         boolean check = iVoucherService.updateVoucher(id,request);
         ResponseData responseData = new ResponseData();
@@ -68,7 +67,7 @@ public class VoucherController {
 
     //Update active
     @PreAuthorize("hasAuthority('voucher:manage')")
-    @PutMapping("/update/active/vId={id}")
+    @PutMapping({"/api/v1/vouchers/{id}/active", "/voucher/update/active/vId={id}"})
     ResponseEntity<ResponseData> setActive(@PathVariable("id") int id, @RequestParam boolean status) {
         boolean check = iVoucherService.setActive(id ,status);
         ResponseData responseData = new ResponseData();
@@ -86,7 +85,7 @@ public class VoucherController {
 
     //Update public
     @PreAuthorize("hasAuthority('voucher:manage')")
-    @PutMapping("/update/public/vId={id}")
+    @PutMapping({"/api/v1/vouchers/{id}/public", "/voucher/update/public/vId={id}"})
     ResponseEntity<ResponseData> setPublic(@PathVariable("id") int id, @RequestParam boolean status) {
         boolean check = iVoucherService.setPublic(id ,status);
         ResponseData responseData = new ResponseData();
@@ -104,7 +103,7 @@ public class VoucherController {
 
 
     //
-    @GetMapping("/check_used")
+    @GetMapping({"/api/v1/vouchers/check-used", "/voucher/check_used"})
     ResponseEntity<ResponseData> checkUsedVoucher(@RequestParam String code, @RequestParam int userId) {
         boolean check = iVoucherService.checkUsedVoucher(code ,userId);
         ResponseData responseData = new ResponseData();
@@ -122,7 +121,7 @@ public class VoucherController {
 
 
     @PreAuthorize("hasAuthority('voucher:manage')")
-    @DeleteMapping("/delete/vId={id}")
+    @DeleteMapping({"/api/v1/vouchers/{id}", "/voucher/delete/vId={id}"})
     ResponseEntity<ResponseData> setPublic(@PathVariable("id") int id) {
         iVoucherService.deleteVoucher(id);
         ResponseData responseData = new ResponseData();
@@ -141,25 +140,25 @@ public class VoucherController {
      */
 
     // Response All voucher
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/vouchers", "/voucher/list"})
     List<VoucherResponse> getAllVoucher() {
         return  iVoucherService.getListVoucherResponseAll();
     }
 
     // Response voucher by ID
-    @GetMapping("/vId={id}")
+    @GetMapping({"/api/v1/vouchers/{id}", "/voucher/vId={id}"})
     VoucherResponse getVoucherById(@PathVariable("id") int vId) {
         return  iVoucherService.getVoucherByIdResponse(vId);
     }
 
     // Response voucher by Code
-    @GetMapping("/code")
+    @GetMapping({"/api/v1/vouchers/code", "/voucher/code"})
     VoucherResponse getVoucherById(@RequestParam String code) {
         return  iVoucherService.getVoucherByCodeResponse(code);
     }
 
     // Response voucher by Code
-    @GetMapping("/search")
+    @GetMapping({"/api/v1/vouchers/search", "/voucher/search"})
     List<VoucherResponse> searchVoucherByName(@RequestParam String name) {
         return  iVoucherService.searchVoucherByName(name);
     }

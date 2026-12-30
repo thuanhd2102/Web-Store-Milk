@@ -29,7 +29,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/user")
 @RequiredArgsConstructor
 public class UserController {
 
@@ -47,7 +46,7 @@ public class UserController {
      */
 
     @PreAuthorize("hasAuthority('user:create') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
-    @PostMapping("/admin/signup")
+    @PostMapping({"/api/v1/users", "/user/admin/signup"})
     public ResponseEntity<ResponseData> createUserForAdmin(@Valid @RequestBody UserCreateForAdminRequest request) {
         accountService.createByAdmin(request);
         ResponseData responseData = new ResponseData();
@@ -59,7 +58,7 @@ public class UserController {
 
     //Update user by id
     @PreAuthorize("@access.isSelfOr(#user_id, 'user:update:all')")
-    @PutMapping("/update/{user_id}")
+    @PutMapping({"/api/v1/users/{user_id}/profile", "/user/update/{user_id}"})
     public String updateUserById(@PathVariable("user_id") int user_id, @Valid @RequestBody UserUpdateRequest request) {
         String msg;
         boolean check = userService.updateUserById(user_id , request);
@@ -73,7 +72,7 @@ public class UserController {
 
     //Update user by id
     @PreAuthorize("@access.isSelfOr(#user_id, 'user:update:all')")
-    @PutMapping(value = "/update_avatar/{user_id}" , consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(value = {"/api/v1/users/{user_id}/avatar", "/user/update_avatar/{user_id}"} , consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public String setAvatar(@PathVariable("user_id") int user_id, @RequestPart("file") MultipartFile file) {
         String msg;
         boolean check = userService.setAvatar(user_id , file);
@@ -88,7 +87,7 @@ public class UserController {
 
     //Update user by id for admin
     @PreAuthorize("hasAuthority('user:update:all') and (#request.role == null or #request.role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
-    @PutMapping("/update_admin/uId={user_id}")
+    @PutMapping({"/api/v1/users/{user_id}", "/user/update_admin/uId={user_id}"})
     public String updateUserForAdmin(@PathVariable("user_id") int user_id, @Valid @RequestBody UserUpdateForAdminRequest request) {
         String msg;
         boolean check = userService.updateUserByIdForAdmin(user_id , request);
@@ -101,7 +100,7 @@ public class UserController {
     }
 
     @PreAuthorize("hasAuthority('user:role:assign') and (#role.name() != 'ADMIN' or hasRole('SUPER_ADMIN'))")
-    @PutMapping("/update_role/uId={user_id}")
+    @PutMapping({"/api/v1/users/{user_id}/role", "/user/update_role/uId={user_id}"})
     public String updateRoleForAdmin(@PathVariable("user_id") int user_id, @RequestParam UserRole role) {
         String msg;
         boolean check = userService.updateRoleForAdmin(user_id , role);
@@ -114,7 +113,7 @@ public class UserController {
     }
 
     @PreAuthorize("@access.isSelf(#user_id)")
-    @PutMapping("/change_password/uId={user_id}")
+    @PutMapping({"/api/v1/users/{user_id}/password", "/user/change_password/uId={user_id}"})
     public String changePasswordUser(@PathVariable("user_id") int user_id,
                                      @RequestParam String passwordOld,
                                      @RequestParam @Size(min = Rules.PASSWORD_MIN, max = Rules.PASSWORD_MAX, message = Rules.PASSWORD_MSG) String passwordNew) {
@@ -122,7 +121,7 @@ public class UserController {
     }
 
     @PreAuthorize("hasAuthority('user:ban')")
-    @PutMapping("/set_status/uId={user_id}")
+    @PutMapping({"/api/v1/users/{user_id}/status", "/user/set_status/uId={user_id}"})
     public String setStatusForAdmin(@PathVariable("user_id") int user_id, @RequestParam UserStatus status) {
         String msg= "";
 
@@ -138,7 +137,7 @@ public class UserController {
 
     //Delete user by id
     @PreAuthorize("hasAuthority('user:delete')")
-    @DeleteMapping("/delete/{user_id}")
+    @DeleteMapping({"/api/v1/users/{user_id}", "/user/delete/{user_id}"})
     public String deleteUser(@PathVariable("user_id") int user_id) {
         userService.deleteUserById(user_id);
         return "User have been deleted";
@@ -151,13 +150,13 @@ public class UserController {
 
     //Response list user
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/users/all", "/user/list"})
     public List<UserResponse> getUserList() {
         return userService.getAllUser();
     }
 
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/page")
+    @GetMapping({"/api/v1/users", "/user/page"})
     public PageResponse<UserResponse> getUsersPage(@RequestParam(defaultValue = "") String q,
                                                    @RequestParam(required = false) UserRole role,
                                                    @RequestParam(defaultValue = "0") int page,
@@ -167,14 +166,14 @@ public class UserController {
 
     //Response a user by id
     @PreAuthorize("@access.isSelfOr(#user_id, 'user:read:all')")
-    @GetMapping("/{user_id}")
+    @GetMapping({"/api/v1/users/{user_id}", "/user/{user_id}"})
     public UserResponse getUser(@PathVariable("user_id") int user_id) {
 
         return userService.getUserByIdResponse(user_id);
     }
 
     @PreAuthorize("@access.isSelfUsernameOr(#user_name, 'user:read:all')")
-    @GetMapping("/username={user_name}")
+    @GetMapping({"/api/v1/users/username/{user_name}", "/user/username={user_name}"})
     public UserResponse getUserByUserName(@PathVariable("user_name") String user_name) {
 
         return userService.getUserByUserNameResponse(user_name);
@@ -183,14 +182,14 @@ public class UserController {
     // check email lấy ra user bằng email
     //nếu email không có trên hệ thống thông báo email không tồn tại
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/check_email")
+    @GetMapping({"/api/v1/users/email", "/user/check_email"})
     public UserResponse getUserByEmail(@RequestParam String email) {
         return userService.getUserByEmailResponse(email);
     }
 
 
     @PreAuthorize("hasAuthority('user:read:all')")
-    @GetMapping("/search_name")
+    @GetMapping({"/api/v1/users/search", "/user/search_name"})
     public List<UserResponse> searchByNameForAdmin(@RequestParam String name) {
         return userService.searchUserByNameForAdmin(name);
     }
