@@ -5,15 +5,12 @@ import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.OrderMailer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Gửi mail xác nhận đơn hàng SAU khi transaction đặt hàng commit.
- * Đơn bị rollback thì không có mail; SMTP lỗi thì chỉ ghi log, đơn vẫn giữ nguyên.
+ * Ghi mail xác nhận vào hộp thư đi TRONG transaction đặt hàng: có đơn là chắc chắn có mail, đơn rollback thì mail mất theo.
+ * Việc gửi thật do module notification làm sau, SMTP hỏng không ảnh hưởng tới đơn.
  */
 @Slf4j
 @Component
@@ -24,13 +21,12 @@ public class OrderPlacedMailListener {
 
     private final OrderMailer orderMailer;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @EventListener
     public void onOrderPlaced(OrderPlacedEvent event) {
         try {
-            orderRepository.findById(event.orderId()).ifPresent(orderMailer::sendConfirmation);
+            orderRepository.findById(event.orderId()).ifPresent(orderMailer::queueConfirmation);
         } catch (RuntimeException e) {
-            log.error("Không gửi được mail xác nhận cho đơn {}", event.orderId(), e);
+            log.error("Không tạo được mail xác nhận cho đơn {}", event.orderId(), e);
         }
     }
 }

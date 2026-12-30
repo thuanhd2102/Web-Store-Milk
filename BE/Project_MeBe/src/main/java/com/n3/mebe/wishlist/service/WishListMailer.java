@@ -15,17 +15,17 @@ public class WishListMailer {
 
     private final IMailService mailService;
 
-    public void sendRegistered(WishList wishList) {
+    public void queueRegistered(WishList wishList) {
         Map<String, Object> props = commonProps(wishList);
         props.put("estimatedDate", wishList.getEstimatedDate());
-        mailService.send(new MailMessage(wishList.getUser().getEmail(), "XÁC NHẬN ĐÃ ĐĂNG KÝ NHẬN THÔNG TIN",
+        mailService.enqueue(new MailMessage(wishList.getUser().getEmail(), "XÁC NHẬN ĐÃ ĐĂNG KÝ NHẬN THÔNG TIN",
                 "wishList", props));
     }
 
-    public void sendBackInStock(WishList wishList) {
+    public void queueBackInStock(WishList wishList) {
         Map<String, Object> props = commonProps(wishList);
         props.put("price", wishList.getProduct().getPrice());
-        mailService.send(new MailMessage(wishList.getUser().getEmail(), "THÔNG BÁO ĐÃ CÓ HÀNG", "wishListDONE", props));
+        mailService.enqueue(new MailMessage(wishList.getUser().getEmail(), "THÔNG BÁO ĐÃ CÓ HÀNG", "wishListDONE", props));
     }
 
     private static Map<String, Object> commonProps(WishList wishList) {

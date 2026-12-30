@@ -55,7 +55,7 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 ## 6. Phần còn lại, mỗi việc một nhánh
 
 - [x] `feature/admin-paging`: trang sản phẩm, người dùng và dashboard admin phân trang, tìm kiếm ở server.
-- [ ] `feature/mail-outbox`: mail ghi vào DB cùng transaction rồi gửi nền, lỗi thì tự thử lại.
+- [x] `feature/mail-outbox`: mail ghi vào DB cùng transaction rồi gửi nền, lỗi thì tự thử lại.
 - [ ] `feature/job-lock`: chạy nhiều instance thì mỗi job chỉ chạy một nơi (ShedLock).
 - [ ] `feature/refresh-token`: access token ngắn hạn, refresh token trong cookie HttpOnly, đăng xuất thu hồi được.
 - [ ] `refactor/java-time`: `Instant` và `LocalDate` thay `java.util.Date`.
