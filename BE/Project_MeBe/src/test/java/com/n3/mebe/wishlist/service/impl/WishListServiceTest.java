@@ -1,8 +1,6 @@
 package com.n3.mebe.wishlist.service.impl;
 
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.shared.exception.AppException;
-import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.wishlist.entity.WishList;
 import com.n3.mebe.wishlist.entity.WishListStatus;
 import com.n3.mebe.wishlist.repository.IWishListRepository;
@@ -40,7 +38,7 @@ class WishListServiceTest {
 
         assertThat(waiting.getStatus()).isEqualTo(WishListStatus.WAITING);
         assertThat(waiting.getEstimatedDate()).isAfter(new Date());
-        verify(mail, never()).sendBackInStock(any());
+        verify(mail, never()).queueBackInStock(any());
     }
 
     @Test
@@ -48,7 +46,7 @@ class WishListServiceTest {
         WishList failed = waiting(1, 2);
         WishList sent = waiting(2, 2);
         when(wishLists.findWishListsByEstimatedDate(any(), eq(WishListStatus.WAITING))).thenReturn(List.of(failed, sent));
-        doThrow(new AppException(ErrorCode.MAIL_SEND_FAILED)).when(mail).sendBackInStock(failed);
+        doThrow(new IllegalStateException("mẫu mail lỗi")).when(mail).queueBackInStock(failed);
 
         service.updateWishListStatus();
 
@@ -66,7 +64,7 @@ class WishListServiceTest {
 
         assertThat(enough.getStatus()).isEqualTo(WishListStatus.AVAILABLE);
         assertThat(tooMany.getStatus()).isEqualTo(WishListStatus.WAITING);
-        verify(mail, never()).sendBackInStock(tooMany);
+        verify(mail, never()).queueBackInStock(tooMany);
     }
 
     private static WishList waiting(int wanted, int inStock) {

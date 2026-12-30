@@ -80,7 +80,7 @@ class AccountWebTest {
     @Test
     void signup_succeedsEvenIfWelcomeMailFails() throws Exception {
         when(accountService.register(any())).thenReturn(new User());
-        doThrow(new AppException(ErrorCode.MAIL_SEND_FAILED)).when(mailer).sendWelcome(any());
+        doThrow(new AppException(ErrorCode.MAIL_SEND_FAILED)).when(mailer).queueWelcome(any());
 
         mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("""
                         {"firstName":"An","lastName":"Trần","username":"an","email":"a@b.vn","password":"123456",

@@ -18,7 +18,7 @@ public class OrderMailer {
 
     private final IOrderDetailsRepository orderDetailsRepository;
 
-    public void sendConfirmation(Order order) {
+    public void queueConfirmation(Order order) {
         Map<String, Object> props = new HashMap<>();
         props.put("firstName", order.getFirstName());
         props.put("lastName", order.getLastName());
@@ -26,6 +26,6 @@ public class OrderMailer {
         props.put("shipAddress", order.getShipAddress());
         props.put("orderDetails", orderDetailsRepository.findByOrderOrderId(order.getOrderId()));
         props.put("totalAmount", order.getTotalAmount());
-        mailService.send(new MailMessage(order.getEmail(), "XÁC NHẬN ĐƠN HÀNG ĐÃ ĐẶT", "orderVerify", props));
+        mailService.enqueue(new MailMessage(order.getEmail(), "XÁC NHẬN ĐƠN HÀNG ĐÃ ĐẶT", "orderVerify", props));
     }
 }

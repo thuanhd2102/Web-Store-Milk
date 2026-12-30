@@ -77,9 +77,9 @@ public class WishListService implements IWishListService {
         wishList.setUpdatedAt(now);
         wishListRepository.save(wishList);
         try {
-            mailer.sendRegistered(wishList);
+            mailer.queueRegistered(wishList);
         } catch (RuntimeException e) {
-            log.warn("Không gửi được mail xác nhận cho yêu cầu {}", wishList.getWishlistId());
+            log.warn("Không tạo được mail xác nhận cho yêu cầu {}", wishList.getWishlistId(), e);
         }
         return true;
     }
@@ -91,7 +91,7 @@ public class WishListService implements IWishListService {
                 .filter(WishListService::isAvailable).forEach(this::notifyAvailable);
     }
 
-    /** Mỗi nửa đêm xem lại các yêu cầu tới hẹn; phòng khi lần báo lúc nhập kho bị lỗi mail. */
+    /** Mỗi nửa đêm xem lại các yêu cầu tới hẹn; phòng khi lần báo lúc nhập kho bị lỗi. */
     @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public void updateWishListStatus() {
@@ -110,14 +110,14 @@ public class WishListService implements IWishListService {
         return wishList.getProduct().getQuantity() >= wishList.getQuantity();
     }
 
-    /** Mail lỗi thì khách vẫn ở trạng thái chờ để lần sau gửi lại, và không chặn những khách còn lại. */
+    /** Tạo mail lỗi thì khách vẫn ở trạng thái chờ để lần sau gửi lại, và không chặn những khách còn lại. */
     private void notifyAvailable(WishList wishList) {
         wishList.setStatus(WishListStatus.AVAILABLE); // nội dung mail có ghi trạng thái
         try {
-            mailer.sendBackInStock(wishList);
+            mailer.queueBackInStock(wishList);
             wishList.setUpdatedAt(new Date());
         } catch (RuntimeException e) {
-            log.error("Không gửi được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
+            log.error("Không tạo được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
             wishList.setStatus(WishListStatus.WAITING);
         }
         wishListRepository.save(wishList);

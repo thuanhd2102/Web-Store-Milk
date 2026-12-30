@@ -43,10 +43,10 @@ public class AccountController {
     public ResponseEntity<ResponseData> register(@Valid @RequestBody UserCreateRequest request) {
         User user = accountService.register(request);
         try {
-            mailer.sendWelcome(user);
+            mailer.queueWelcome(user);
         } catch (RuntimeException e) {
             // Tài khoản đã tạo xong: lỗi mail không được báo thành đăng ký thất bại
-            log.warn("Không gửi được mail chào mừng cho user {}", user.getUserId());
+            log.warn("Không tạo được mail chào mừng cho user {}", user.getUserId(), e);
         }
         return result(true, "Đăng ký thành công");
     }

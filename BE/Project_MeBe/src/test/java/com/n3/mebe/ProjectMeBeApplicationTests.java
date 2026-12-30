@@ -342,4 +342,30 @@ class ProjectMeBeApplicationTests {
 
     @Autowired
     private IOrderPricingService pricingService;
+    @Autowired
+    private com.n3.mebe.notification.repository.IOutboxMailRepository outbox;
+
+    /** Đặt hàng ghi mail vào hộp thư đi cùng transaction (V8), và chỉ một instance giành được mail để gửi. */
+    @Test
+    void placedOrder_queuesMail_claimedOnce_onSqlServer() {
+        PlaceOrderRequest request = new PlaceOrderRequest();
+        OrderUserCreateRequest guest = new OrderUserCreateRequest();
+        guest.setFirstName("Hộp");
+        guest.setEmail("outbox@mail.com");
+        request.setGuest(guest);
+        request.setShipAddress("1 Lê Lợi");
+        request.setItem(List.of(new OrderItemRequest(jdbcTemplate.queryForObject(
+                "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY quantity DESC", Integer.class), 1)));
+        String code = codCheckout.place(request, "it-outbox-key").getOrderCode();
+
+        Map<String, Object> mail = jdbcTemplate.queryForMap("SELECT mail_id, body, [status] FROM mail_outbox WHERE recipient = 'outbox@mail.com'");
+        assertThat(mail.get("status")).isEqualTo("PENDING");
+        assertThat((String) mail.get("body")).contains(code).contains("Hộp");
+        long id = ((Number) mail.get("mail_id")).longValue();
+        var pending = com.n3.mebe.notification.entity.OutboxStatus.PENDING;
+        var now = java.time.LocalDateTime.now().plusSeconds(1);
+        assertThat(outbox.findDue(pending, now, org.springframework.data.domain.Limit.of(50))).contains(id);
+        assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isEqualTo(1);
+        assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isZero();
+    }
 }

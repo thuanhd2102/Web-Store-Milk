@@ -15,10 +15,12 @@ public class AccountMailer {
 
     private final IMailService mailService;
 
-    public void sendWelcome(User user) {
-        mailService.send(new MailMessage(user.getEmail(), "CHÚC MỪNG BẠN ĐÃ TẠO TÀI KHOẢN THÀNH CÔNG",
+    public void queueWelcome(User user) {
+        mailService.enqueue(new MailMessage(user.getEmail(), "CHÚC MỪNG BẠN ĐÃ TẠO TÀI KHOẢN THÀNH CÔNG",
                 "createUserSuccess", Map.of("firstName", text(user.getFirstName()), "lastName", text(user.getLastName()))));
     }
+
+    // Hai mail dưới chứa bí mật và khách đang chờ: gửi thẳng, không lưu vào hộp thư đi
 
     public void sendTemporaryPassword(User user, String password) {
         mailService.send(new MailMessage(user.getEmail(), "XÁC NHẬN TẠO MỚI THÔNG TIN NGƯỜI DÙNG", "client",
