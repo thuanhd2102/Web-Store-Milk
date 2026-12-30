@@ -1,0 +1,44 @@
+package com.n3.mebe.wishlist.service;
+
+import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.notification.service.IMailService;
+import com.n3.mebe.wishlist.entity.WishList;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Component
+@RequiredArgsConstructor
+public class WishListMailer {
+
+    private final IMailService mailService;
+
+    public void sendRegistered(WishList wishList) {
+        Map<String, Object> props = commonProps(wishList);
+        props.put("estimatedDate", wishList.getEstimatedDate());
+        mailService.send(new MailMessage(wishList.getUser().getEmail(), "XÁC NHẬN ĐÃ ĐĂNG KÝ NHẬN THÔNG TIN",
+                "wishList", props));
+    }
+
+    public void sendBackInStock(WishList wishList) {
+        Map<String, Object> props = commonProps(wishList);
+        props.put("price", wishList.getProduct().getPrice());
+        mailService.send(new MailMessage(wishList.getUser().getEmail(), "THÔNG BÁO ĐÃ CÓ HÀNG", "wishListDONE", props));
+    }
+
+    private static Map<String, Object> commonProps(WishList wishList) {
+        Map<String, Object> props = new HashMap<>();
+        props.put("firstName", wishList.getUser().getFirstName());
+        props.put("lastName", wishList.getUser().getLastName());
+        props.put("email", wishList.getUser().getEmail());
+        props.put("status", wishList.getStatus().getLabel());
+        props.put("wishListId", wishList.getWishlistId());
+        props.put("name", wishList.getProduct().getName());
+        props.put("img", wishList.getProduct().getImages());
+        props.put("quantity", wishList.getQuantity());
+        props.put("totalAmount", wishList.getTotalAmount());
+        return props;
+    }
+}

@@ -3,27 +3,22 @@ package com.n3.mebe.catalog.service.impl;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
-import com.n3.mebe.wishlist.entity.WishListStatus;
 import com.n3.mebe.catalog.entity.SubCategory;
-import com.n3.mebe.wishlist.entity.WishList;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.catalog.repository.ISubCategoryRepository;
 import com.n3.mebe.catalog.mapper.ProductMapper;
-import com.n3.mebe.wishlist.repository.IWishListRepository;
 import com.n3.mebe.shared.storage.service.ICloudinaryService;
 import com.n3.mebe.catalog.service.IProductService;
-import com.n3.mebe.inventory.service.IStockService;
-import com.n3.mebe.wishlist.service.IWishListService;
-import com.n3.mebe.notification.service.impl.SendMailService;
+import com.n3.mebe.catalog.event.ProductCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,7 +26,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.Date;
 import java.util.List;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductService implements IProductService {
@@ -44,37 +38,10 @@ public class ProductService implements IProductService {
 
     private final ISubCategoryRepository iSubCategoryRepository;
 
-    private final IWishListRepository wishListRepository;
-
-    private final SendMailService sendMailService;
-
     private final ProductMapper productMapper;
 
-    private final IStockService stockService;
+    private final ApplicationEventPublisher eventPublisher;
 
-
-    // <editor-fold default state="collapsed" desc="Send Email Wish List Done">
-    /** Báo có hàng cho khách đang chờ. Mail của ai lỗi thì người đó vẫn ở trạng thái chờ, lần nhập sau gửi lại. */
-    public void sendEmailWishListDone(int productId) {
-        for (WishList wishList : wishListRepository.findWishListsByProduct(productId, WishListStatus.WAITING)) {
-            wishList.setStatus(WishListStatus.AVAILABLE); // nội dung mail có ghi trạng thái
-            if (notifyBackInStock(wishList)) {
-                wishList.setUpdatedAt(new Date());
-            } else {
-                wishList.setStatus(WishListStatus.WAITING);
-            }
-            wishListRepository.save(wishList);
-        }
-    }// </editor-fold>
-
-    private boolean notifyBackInStock(WishList wishList) {
-        try {
-            return sendMailService.createSendEmailWishListNotifications(wishList);
-        } catch (RuntimeException e) {
-            log.error("Không gửi được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
-            return false;
-        }
-    }
 
     /**
      *  Request from Client
@@ -104,7 +71,7 @@ public class ProductService implements IProductService {
         product.setCreateAt(now);
         product.setUpdateAt(now);
         productRepository.saveAndFlush(product);
-        stockService.openStock(product.getProductId(), request.getQuantity());
+        eventPublisher.publishEvent(new ProductCreatedEvent(product.getProductId(), request.getQuantity()));
         return true;
     }// </editor-fold>
 

@@ -13,7 +13,4 @@ public interface IStockService {
 
     /** Trả hàng của đơn bị huỷ về đúng kho đã xuất. */
     void returnSale(Integer warehouseId, Map<Integer, Integer> quantityByProductId, String orderCode);
-
-    /** Tồn đầu của sản phẩm mới tạo, vào kho online. */
-    void openStock(int productId, int quantity);
 }

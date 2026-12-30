@@ -1,8 +1,7 @@
-package com.n3.mebe.payment.service.impl;
+package com.n3.mebe.payment.service;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
-import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
@@ -68,10 +67,11 @@ public class VNPayService {
     }
 
     /**
+     * @param order       đơn khách đang đặt, giữ nguyên vẹn để tạo đơn sau khi trả tiền; module này không đọc nội dung
      * @param totalAmount do server tính (IOrderPricingService), không lấy từ client
      * @param idempotency null nếu client không gửi khoá
      */
-    public PaymentResponse createPaymentUrl(PlaceOrderRequest orderRequest, BigDecimal totalAmount,
+    public PaymentResponse createPaymentUrl(Object order, BigDecimal totalAmount,
                                             IdempotencyToken idempotency) throws JacksonException {
         ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
         // Có ngày giờ để không bao giờ trùng mã của giao dịch cũ (mã này unique trong DB)
@@ -93,7 +93,7 @@ public class VNPayService {
         params.put("vnp_CreateDate", now.format(VNP_DATE));
         params.put("vnp_ExpireDate", now.plus(LINK_TTL).format(VNP_DATE));
 
-        savePending(txnRef, new PendingPayment(orderRequest, totalAmount, null));
+        savePending(txnRef, new PendingPayment<>(order, totalAmount, null));
 
         String query = canonicalQuery(params);
         PaymentResponse response = new PaymentResponse();
@@ -151,19 +151,21 @@ public class VNPayService {
         return Optional.of(new VNPayCallback(txnRef, signed.get("vnp_TransactionNo"), amount, paid, responseCode));
     }
 
-    public Optional<PendingPayment> findPending(String txnRef) {
+    /** @param orderType kiểu của đơn đã đưa vào createPaymentUrl */
+    public <T> Optional<PendingPayment<T>> findPending(String txnRef, Class<T> orderType) {
         String json = redisTemplate.opsForValue().get(PENDING_KEY + txnRef);
         if (json == null) {
             return Optional.empty();
         }
         try {
-            return Optional.of(objectMapper.readValue(json, PendingPayment.class));
+            return Optional.of(objectMapper.readValue(json,
+                    objectMapper.getTypeFactory().constructParametricType(PendingPayment.class, orderType)));
         } catch (JacksonException e) {
             throw new IllegalStateException("Không đọc được đơn chờ thanh toán " + txnRef, e);
         }
     }
 
-    public void markFailed(String txnRef, PendingPayment pending, String reason) {
+    public void markFailed(String txnRef, PendingPayment<?> pending, String reason) {
         try {
             savePending(txnRef, pending.failed(reason));
         } catch (JacksonException e) {
@@ -175,7 +177,7 @@ public class VNPayService {
         redisTemplate.delete(PENDING_KEY + txnRef);
     }
 
-    private void savePending(String txnRef, PendingPayment pending) throws JacksonException {
+    private void savePending(String txnRef, PendingPayment<?> pending) throws JacksonException {
         redisTemplate.opsForValue().set(PENDING_KEY + txnRef, objectMapper.writeValueAsString(pending), PENDING_TTL);
     }
 

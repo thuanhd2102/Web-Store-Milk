@@ -7,7 +7,6 @@ import com.n3.mebe.catalog.entity.SubCategory;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
 import com.n3.mebe.catalog.entity.Product;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -15,16 +14,11 @@ import java.util.List;
 @Component
 public class ProductMapper {
 
-    private final ModelMapper modelMapper;
-
-    public ProductMapper(ModelMapper modelMapper) {
-        this.modelMapper = modelMapper;
-    }
-
     public ProductResponse toResponse(Product product) {
-        ProductResponse response = modelMapper.map(product, ProductResponse.class);
-        response.setSubCategory(toSubCategoryResponse(product.getSubCategory()));
-        return response;
+        return new ProductResponse(product.getProductId(), toSubCategoryResponse(product.getSubCategory()),
+                product.getSlug(), product.getName(), product.getImages(), product.getDescription(),
+                product.getPrice(), product.getSalePrice(), product.getStatus(), product.getTotalSold(),
+                product.getQuantity(), product.getProductView(), product.getCreateAt(), product.getUpdateAt());
     }
 
     public ProductSummaryResponse toSummary(Product product) {

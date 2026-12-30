@@ -2,22 +2,14 @@ package com.n3.mebe.catalog.mapper;
 
 import com.n3.mebe.catalog.dto.response.CategoryResponse;
 import com.n3.mebe.catalog.entity.Category;
-import org.modelmapper.ModelMapper;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
+import org.springframework.stereotype.Component;
 
 @Component
 public class CategoryMapper {
 
-    private final ModelMapper modelMapper;
-
-    public CategoryMapper(ModelMapper modelMapper) {
-        this.modelMapper = modelMapper;
-    }
-
     public CategoryResponse toResponse(Category category) {
-        return modelMapper.map(category, CategoryResponse.class);
+        return new CategoryResponse(category.getCategoryId(), category.getName(), category.getSlug());
     }
 
     public List<CategoryResponse> toResponseList(List<Category> categories) {

@@ -9,10 +9,10 @@ import com.n3.mebe.voucher.entity.Voucher;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
-import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.voucher.repository.IVoucherRepository;
 import com.n3.mebe.voucher.service.IVoucherService;
 import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.voucher.service.VoucherUsage;
 import com.n3.mebe.shared.util.DataUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -33,7 +33,7 @@ public class VoucherService implements IVoucherService {
 
     private final IVoucherRepository iVoucherRepository;
 
-    private final IOrderRepository orderRepository;
+    private final VoucherUsage voucherUsage;
 
     private final VoucherMapper voucherMapper;
 
@@ -61,7 +61,7 @@ public class VoucherService implements IVoucherService {
     // <editor-fold default state="collapsed" desc="Check Used Voucher">
     @Override
     public boolean checkUsedVoucher(String code, int userId) {
-        boolean check = orderRepository.existsByVoucherVoucherCodeAndUserUserId(code, userId);
+        boolean check = voucherUsage.hasUsed(userId, code);
         if (check){
             throw new AppException(ErrorCode.VOUCHER_USED);
         }else
@@ -92,8 +92,7 @@ public class VoucherService implements IVoucherService {
             throw new AppException(ErrorCode.VOUCHER_MINIMUM_NOT_REACHED);
         }
         // Mỗi member chỉ dùng 1 mã 1 lần (giữ quy tắc của checkUsedVoucher)
-        if (userId != null
-                && orderRepository.existsByVoucherVoucherCodeAndUserUserId(voucher.getVoucherCode(), userId)) {
+        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherCode())) {
             throw new AppException(ErrorCode.VOUCHER_USED);
         }
 

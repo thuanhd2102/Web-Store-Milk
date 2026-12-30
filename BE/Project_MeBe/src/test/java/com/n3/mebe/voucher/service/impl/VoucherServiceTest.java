@@ -1,12 +1,12 @@
 package com.n3.mebe.voucher.service.impl;
 
-import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.entity.Voucher;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
 import com.n3.mebe.voucher.repository.IVoucherRepository;
 import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.voucher.service.VoucherUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +37,7 @@ class VoucherServiceTest {
     @Mock
     private IVoucherRepository voucherRepository;
     @Mock
-    private IOrderRepository orderRepository;
+    private VoucherUsage voucherUsage;
     @Mock
     private VoucherMapper voucherMapper;
 
@@ -45,7 +45,7 @@ class VoucherServiceTest {
 
     @BeforeEach
     void setUp() {
-        voucherService = new VoucherService(voucherRepository, orderRepository, voucherMapper,
+        voucherService = new VoucherService(voucherRepository, voucherUsage, voucherMapper,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -124,7 +124,7 @@ class VoucherServiceTest {
     @Test
     void alreadyUsedByMember_isRejected() {
         givenVoucher(voucher("Percentage", 10, null, null));
-        when(orderRepository.existsByVoucherVoucherCodeAndUserUserId("CODE", 5)).thenReturn(true);
+        when(voucherUsage.hasUsed(5, "CODE")).thenReturn(true);
 
         assertError(() -> voucherService.quoteDiscount(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
     }

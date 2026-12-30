@@ -1,8 +1,7 @@
-package com.n3.mebe.payment.service.impl;
+package com.n3.mebe.payment.service;
 
 import com.n3.mebe.payment.dto.response.PaymentResponse;
 import tools.jackson.databind.ObjectMapper;
-import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.payment.config.VNPayProperties;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
@@ -55,6 +54,11 @@ class VNPayServiceTest {
     void setUp() {
         service = new VNPayService(redis, new VNPayProperties("TMN1", SECRET, "https://pay.test/vpcpay",
                 "http://localhost:8080/order/create_vnpay", "2.1.0", "pay"), new ObjectMapper());
+    }
+
+    /** Module thanh toán không biết kiểu của đơn: giữ gì trả nấy. */
+    static class Basket {
+        public String address;
     }
 
     @AfterEach
@@ -135,8 +139,8 @@ class VNPayServiceTest {
     void createPaymentUrl_isSigned_andStoresPendingOrderUnderTxnRef() throws Exception {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
         when(redis.opsForValue()).thenReturn(values);
-        PlaceOrderRequest order = new PlaceOrderRequest();
-        order.setShipAddress("1 Lê Lợi");
+        Basket order = new Basket();
+        order.address = "1 Lê Lợi";
 
         var response = service.createPaymentUrl(order, new BigDecimal("150000.00"), null);
 
@@ -150,9 +154,9 @@ class VNPayServiceTest {
         ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
         verify(values).set(org.mockito.ArgumentMatchers.eq("vnpay:pending:" + response.getPaymentID()), json.capture(), any(Duration.class));
         when(values.get("vnpay:pending:" + response.getPaymentID())).thenReturn(json.getValue());
-        PendingPayment pending = service.findPending(response.getPaymentID()).orElseThrow();
+        PendingPayment<Basket> pending = service.findPending(response.getPaymentID(), Basket.class).orElseThrow();
         assertThat(pending.amount()).isEqualByComparingTo("150000");
-        assertThat(pending.order().getShipAddress()).isEqualTo("1 Lê Lợi");
+        assertThat(pending.order().address).isEqualTo("1 Lê Lợi");
         assertThat(pending.failure()).isNull();
     }
 
@@ -163,7 +167,7 @@ class VNPayServiceTest {
         IdempotencyToken token = new IdempotencyToken("K1", "F1");
         when(values.setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), any(), any(Duration.class))).thenReturn(true);
 
-        var first = service.createPaymentUrl(new PlaceOrderRequest(), new BigDecimal("150000"), token);
+        var first = service.createPaymentUrl(new Basket(), new BigDecimal("150000"), token);
 
         ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
         verify(values).setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), saved.capture(), any(Duration.class));
@@ -171,7 +175,7 @@ class VNPayServiceTest {
         assertThat(service.findPaymentUrl(token)).contains(first);
         // Thua cuộc đua SETNX: trả link của request thắng
         when(values.setIfAbsent(org.mockito.ArgumentMatchers.eq("vnpay:link:K1"), any(), any(Duration.class))).thenReturn(false);
-        assertThat(service.createPaymentUrl(new PlaceOrderRequest(), new BigDecimal("150000"), token)).isEqualTo(first);
+        assertThat(service.createPaymentUrl(new Basket(), new BigDecimal("150000"), token)).isEqualTo(first);
 
         assertThatThrownBy(() -> service.findPaymentUrl(new IdempotencyToken("K1", "F2")))
                 .isInstanceOf(AppException.class);

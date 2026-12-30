@@ -5,7 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
-import com.n3.mebe.order.service.IOrderDetailsService;
+import com.n3.mebe.order.service.IOrderQueryService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,7 +15,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OrderDetailsController {
 
-    private final IOrderDetailsService orderDetailsService;
+    private final IOrderQueryService orderQueryService;
 
     /**
      * Response from Client
@@ -25,7 +25,7 @@ public class OrderDetailsController {
     @PreAuthorize("@access.can('order:read', 'order', #orderId)")
     @GetMapping("/list/orderId={id}")
     List<OrderDetailsResponse> getListOrderDetailsByOrderId(@PathVariable("id") int orderId) {
-        return orderDetailsService.getOrderDetailsById(orderId);
+        return orderQueryService.getOrderDetailsById(orderId);
     }
 
 }

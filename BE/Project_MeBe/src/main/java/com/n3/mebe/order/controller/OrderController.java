@@ -12,7 +12,7 @@ import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.dto.request.UpdateOrderRequest;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
-import com.n3.mebe.order.service.IOrderDetailsService;
+import com.n3.mebe.order.service.IOrderQueryService;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.shared.web.RateLimit;
 import com.n3.mebe.order.service.impl.CodCheckoutService;
@@ -39,7 +39,7 @@ public class OrderController {
 
     private final IOrderService orderService;
 
-    private final IOrderDetailsService orderDetailsService;
+    private final IOrderQueryService orderQueryService;
 
     private final CodCheckoutService codCheckoutService;
 
@@ -143,34 +143,34 @@ public class OrderController {
     @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/list")
     public List<OrderResponse> getOrdersList() {
-        return orderService.getOrdersList();
+        return orderQueryService.getOrdersList();
     }
 
     //search Order by Email
     @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/search_order/email/")
     public List<OrderResponse> searchOrderEmail(@RequestParam String email) {
-        return orderService.getOrdersListEmail(email);
+        return orderQueryService.getOrdersListEmail(email);
     }
 
     //search Order by phone number
     @PreAuthorize("hasAuthority('order:read:all')")
     @GetMapping("/search_order/phone/")
     public List<OrderResponse> searchOrder(@RequestParam String phone) {
-        return orderService.getOrdersListPhone(phone);
+        return orderQueryService.getOrdersListPhone(phone);
     }
 
     //search Order by id
     @PreAuthorize("@access.can('order:read', 'order', #orderId)")
     @GetMapping("/oId={id}")
     public OrderResponse getOrderByID(@PathVariable("id") int orderId) {
-        return orderService.getOrderResponse(orderId);
+        return orderQueryService.getOrderResponse(orderId);
     }
 
     @PreAuthorize("@access.can('order:read', 'order-code', #code)")
     @GetMapping("/code={code}")
     public OrderResponse getOrderByCode(@PathVariable("code") String code) {
-        return orderService.getOrderCodeResponse(code);
+        return orderQueryService.getOrderCodeResponse(code);
     }
 
 
