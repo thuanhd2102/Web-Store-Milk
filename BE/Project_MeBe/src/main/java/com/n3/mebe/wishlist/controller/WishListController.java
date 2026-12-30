@@ -55,7 +55,8 @@ public class WishListController {
         return wishListService.getWishListResponse(id);
     }
 
-    // L
+    // Có email, số điện thoại của từng khách
+    @PreAuthorize("hasAuthority('user:read:all')")
     @GetMapping("/productId={id}")
     List<WishListResponse> getWishListByWLId(@PathVariable("id") int productId) {
         return wishListService.getWishListResponseByProductID(productId);

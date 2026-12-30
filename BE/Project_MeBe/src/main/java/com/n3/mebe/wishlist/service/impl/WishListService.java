@@ -2,6 +2,7 @@ package com.n3.mebe.wishlist.service.impl;
 
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 
 import com.n3.mebe.wishlist.dto.request.WishListRequest;
@@ -29,6 +30,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class WishListService implements IWishListService {
@@ -148,13 +150,28 @@ public class WishListService implements IWishListService {
             if(wishList.getProduct().getQuantity() < wishList.getQuantity()){
                 wishList.setEstimatedDate(calculateEstimatedDate());
                 wishList.setUpdatedAt(new Date());
+                wishListRepository.save(wishList);
+            } else {
+                notifyAvailable(wishList);
             }
-            wishList.setStatus(WishListStatus.AVAILABLE);
-            //gửi mail thông báo đã có hàng
-            wishList.setUpdatedAt(new Date());
-            wishListRepository.save(wishList);
-            sendMailService.createSendEmailWishListNotifications(wishList);
         }
+    }
+
+    /** Mail lỗi thì khách vẫn ở trạng thái chờ để lần sau gửi lại, và không chặn những khách còn lại. */
+    private void notifyAvailable(WishList wishList) {
+        wishList.setStatus(WishListStatus.AVAILABLE); // nội dung mail có ghi trạng thái
+        boolean sent = false;
+        try {
+            sent = sendMailService.createSendEmailWishListNotifications(wishList);
+        } catch (RuntimeException e) {
+            log.error("Không gửi được mail báo có hàng cho yêu cầu {}", wishList.getWishlistId(), e);
+        }
+        if (sent) {
+            wishList.setUpdatedAt(new Date());
+        } else {
+            wishList.setStatus(WishListStatus.WAITING);
+        }
+        wishListRepository.save(wishList);
     }
 
 

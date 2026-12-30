@@ -105,6 +105,11 @@ public enum ErrorCode {
     TRANSFER_RECEIVED_INVALID(1085, "Số thực nhận phải đủ mọi sản phẩm và không vượt số đã xuất"),
     TRANSFER_MISSING_NOTE(1086, "Nhận thiếu hàng thì phải ghi chú lý do"),
 
+    FILE_UPLOAD_FAILED(1087, "Không tải được ảnh lên, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
+    ORDER_STATUS_NOT_ALLOWED(1088, "Không thể chuyển đơn sang trạng thái này", HttpStatus.CONFLICT),
+    ORDER_NOT_REFUNDABLE(1089, "Chỉ hoàn được đơn đã giao", HttpStatus.CONFLICT),
+    ORDER_NOT_EDITABLE(1090, "Đơn đã giao hoặc đã đóng, không sửa được nữa", HttpStatus.CONFLICT),
+
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),
     ;
 

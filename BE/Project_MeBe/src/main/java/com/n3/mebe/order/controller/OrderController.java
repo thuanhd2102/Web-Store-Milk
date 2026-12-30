@@ -7,9 +7,9 @@ import lombok.RequiredArgsConstructor;
 import com.n3.mebe.shared.dto.TransactionStatusDTO;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
-import com.n3.mebe.order.dto.request.OrderRequest;
 import com.n3.mebe.order.dto.request.OrderStatusRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
+import com.n3.mebe.order.dto.request.UpdateOrderRequest;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.service.IOrderDetailsService;
@@ -110,8 +110,8 @@ public class OrderController {
     // Update order by id
     @PreAuthorize("hasAuthority('order:update')")
     @PutMapping("/update/orId={id}")
-    public OrderResponse updateOrder(@PathVariable("id") int orId, @Valid @RequestBody OrderRequest orderRequest) {
-        return orderService.updateOrder(orId, orderRequest);
+    public OrderResponse updateOrder(@PathVariable("id") int orId, @Valid @RequestBody UpdateOrderRequest request) {
+        return orderService.updateOrder(orId, request);
     }
 
     // Update order by id

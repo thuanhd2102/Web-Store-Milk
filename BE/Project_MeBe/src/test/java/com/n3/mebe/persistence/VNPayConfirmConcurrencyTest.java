@@ -83,9 +83,9 @@ class VNPayConfirmConcurrencyTest {
         InventoryTestSupport.onlineWarehouse(jdbc);
 
         ProductService productService = new ProductService(productRepository, null, null, null, null, null, stockService);
-        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, null, null, productService, stockService,
+        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
-                new PaymentService(paymentRepository), productRepository, paymentRepository, null, null);
+                new PaymentService(paymentRepository), paymentRepository, null, null);
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         IOrderService transactional = mock(IOrderService.class);
         when(transactional.placeOrder(any(), any(), any())).thenAnswer(i ->

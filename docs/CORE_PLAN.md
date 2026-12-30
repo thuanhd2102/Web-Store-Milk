@@ -1,0 +1,58 @@
+# Plan dọn lõi BE
+
+Mục tiêu: lõi Spring của `BE/Project_MeBe` đúng, dễ đọc để học, và thêm tính năng mới không phải sửa chéo module.
+Làm thẳng trên code đang chạy, không viết lại. Mỗi phần một nhánh, API mà FE đang gọi giữ nguyên trừ chỗ ghi rõ.
+
+## 1. Sửa lỗi (`fix/core-bugs`)
+
+- [x] Job nửa đêm xoá ảnh Cloudinary không kiểm tra ảnh còn dùng hay không. Bỏ job, tên ảnh tải lên không trùng nhau.
+- [x] Đổi trạng thái đơn: có bảng chuyển trạng thái hợp lệ; chọn "Đã hủy" thì trả hàng về kho như API huỷ đơn.
+- [x] Hoàn đơn: chỉ cho đơn đã giao, trả hàng về kho, không nhận tiền hay dòng hàng từ client.
+- [x] Sửa đơn: chỉ sửa địa chỉ và ghi chú; trước đây client đổi được tổng tiền và trạng thái thanh toán.
+- [x] Job nửa đêm báo "đã có hàng" khi kho vẫn thiếu.
+- [x] Lỗi 500 không để lại log.
+- [x] API đánh giá trả nguyên entity `User`, có cả hash mật khẩu; danh sách đánh giá và danh sách chờ hàng lộ email, số điện thoại, đơn hàng của khách khác.
+- [x] `GET /category/slug=` với slug lạ trả 500 thay vì báo không tồn tại.
+
+## 2. Ranh giới module (`refactor/module-boundaries`)
+
+Hiện 11/12 module phụ thuộc vòng vào nhau. Đích đến, module chỉ được gọi module nằm **bên phải**:
+
+| Module | Được dùng |
+|---|---|
+| `shared` | không module nào |
+| `notification`, `branch`, `payment`, `voucher`, `user` | `shared` |
+| `catalog` | `user` |
+| `inventory` | `branch`, `catalog` |
+| `order` | `user`, `catalog`, `inventory`, `voucher`, `payment`, `notification` |
+| `wishlist` | `user`, `catalog`, `inventory`, `notification` |
+| `auth` | `user`, `order`, `notification` |
+| `iam` | `user` |
+
+- [ ] Module dưới cần báo cho module trên thì phát event hoặc khai báo interface để module trên cài đặt.
+- [ ] `notification` chỉ biết gửi mail; nội dung mail do module sở hữu dữ liệu soạn.
+- [ ] Test ArchUnit: đúng bảng trên, không vòng, controller không gọi repository.
+
+## 3. Dịch vụ gọn, dữ liệu trả về trong service (`refactor/service-layer`)
+
+- [ ] Tách `UserService`; một chỗ duy nhất tạo tài khoản; dùng chung bean `PasswordEncoder`.
+- [ ] Service đọc có `@Transactional(readOnly = true)`, service ghi có `@Transactional`; tắt `open-in-view`.
+- [ ] Trang đơn hàng của admin phân trang ở server.
+- [ ] Bỏ code chết, `printStackTrace`, `System.out`; tắt in SQL mặc định.
+
+## 4. Quan sát hệ thống (`feature/observability`)
+
+- [ ] Actuator health check cho Docker; mỗi request có mã, mã đó nằm trong log và header trả về.
+- [ ] Tài liệu API (OpenAPI / Swagger UI), mặc định tắt, bật bằng biến môi trường.
+
+## 5. Tài liệu học (`docs/learn-spring`)
+
+- [ ] `docs/LEARN_SPRING.md`: khái niệm Spring, trỏ tới file thật trong dự án, thứ tự đọc, bài tập.
+
+## Cách kiểm tra
+
+Chạy bản cũ và bản mới trên cùng một bản sao DB, gọi hơn 100 request (đăng ký, OTP, COD, VNPay, huỷ, phiếu kho, mọi API đọc) rồi so từng trường trong kết quả. Khác biệt nào cũng phải nằm trong danh sách ở trên. Kèm unit test, integration test với SQL Server thật và CI.
+
+## Để sau
+
+MapStruct thay ModelMapper, `Instant` thay `java.util.Date`, REST hoá đường dẫn, phân trang trang người dùng và trang sản phẩm, khoá job khi chạy nhiều instance (ShedLock), gửi mail bất đồng bộ có lưu lại, refresh token.

@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.catalog.dto.request.ReviewRequest;
 import com.n3.mebe.catalog.dto.response.ReviewResponse;
-import com.n3.mebe.catalog.entity.Review;
 import com.n3.mebe.catalog.service.IReviewService;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,13 +21,13 @@ public class ReviewController {
 
     @PreAuthorize("hasAuthority('review:create') and @access.isSelf(#request.userId)")
     @PostMapping("/create")
-    Review create(@Valid @RequestBody ReviewRequest request) {
+    ReviewResponse create(@Valid @RequestBody ReviewRequest request) {
         return reviewService.addReview(request);
     }
 
     @PreAuthorize("@access.can('review:manage', 'review', #id)")
     @PutMapping("/update/reviewId={id}")
-    Review update(@PathVariable("id") int id, @Valid @RequestBody ReviewRequest request) {
+    ReviewResponse update(@PathVariable("id") int id, @Valid @RequestBody ReviewRequest request) {
         return reviewService.updateReview(id, request);
     }
 
