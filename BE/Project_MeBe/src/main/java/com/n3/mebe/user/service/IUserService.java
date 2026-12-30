@@ -1,5 +1,6 @@
 package com.n3.mebe.user.service;
 
+import com.n3.mebe.shared.dto.PageResponse;
 import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
 import com.n3.mebe.user.dto.request.UserUpdateRequest;
 import com.n3.mebe.user.dto.response.UserResponse;
@@ -20,6 +21,9 @@ public interface IUserService {
     Optional<User> findByUsername(String username);
 
     boolean existsByEmail(String email);
+
+    /** Mới nhất trước. @param page bắt đầu từ 0. @param role null = mọi vai trò */
+    PageResponse<UserResponse> getUsersPage(String q, UserRole role, int page, int size);
 
     List<UserResponse> getAllUser();
 

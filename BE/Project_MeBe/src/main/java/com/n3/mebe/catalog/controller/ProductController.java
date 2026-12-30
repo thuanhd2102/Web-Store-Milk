@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.controller;
 
+import com.n3.mebe.shared.dto.PageResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.math.BigDecimal;
@@ -95,6 +96,13 @@ public class ProductController {
     @GetMapping("/list")
     List<ProductResponse> listProduct() {
         return productService.getListProduct();
+    }
+
+    @GetMapping("/page")
+    PageResponse<ProductResponse> productsPage(@RequestParam(defaultValue = "") String name,
+                                               @RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
+        return productService.getProductsPage(name, page, size);
     }
 
     // Response a product by id

@@ -1,5 +1,7 @@
 package com.n3.mebe.catalog.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.EntityGraph;
 import java.math.BigDecimal;
 
@@ -22,6 +24,11 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
     @EntityGraph(attributePaths = {"subCategory", "subCategory.category"})
     List<Product> findAll();
 
+
+    /** @param name rỗng = lấy hết */
+    @EntityGraph(attributePaths = {"subCategory", "subCategory.category"})
+    @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))")
+    Page<Product> search(@Param("name") String name, Pageable pageable);
 
     boolean existsByName(String name);
 

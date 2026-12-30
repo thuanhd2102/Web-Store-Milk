@@ -52,10 +52,15 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 
 - [x] `docs/LEARN_SPRING.md`: khái niệm Spring, trỏ tới file thật trong dự án, thứ tự đọc, bài tập.
 
+## 6. Phần còn lại, mỗi việc một nhánh
+
+- [x] `feature/admin-paging`: trang sản phẩm, người dùng và dashboard admin phân trang, tìm kiếm ở server.
+- [ ] `feature/mail-outbox`: mail ghi vào DB cùng transaction rồi gửi nền, lỗi thì tự thử lại.
+- [ ] `feature/job-lock`: chạy nhiều instance thì mỗi job chỉ chạy một nơi (ShedLock).
+- [ ] `feature/refresh-token`: access token ngắn hạn, refresh token trong cookie HttpOnly, đăng xuất thu hồi được.
+- [ ] `refactor/java-time`: `Instant` và `LocalDate` thay `java.util.Date`.
+- [ ] `refactor/rest-paths`: đường dẫn REST `/api/v1/...`, đường dẫn cũ vẫn chạy.
+
 ## Cách kiểm tra
 
 Chạy bản cũ và bản mới trên cùng một bản sao DB, gọi hơn 100 request (đăng ký, OTP, COD, VNPay, huỷ, phiếu kho, mọi API đọc) rồi so từng trường trong kết quả. Khác biệt nào cũng phải nằm trong danh sách ở trên. Kèm unit test, integration test với SQL Server thật và CI.
-
-## Để sau
-
-`Instant` thay `java.util.Date`, REST hoá đường dẫn, phân trang trang người dùng và trang sản phẩm, khoá job khi chạy nhiều instance (ShedLock), gửi mail bất đồng bộ có lưu lại, refresh token.
