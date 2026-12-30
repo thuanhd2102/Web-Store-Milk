@@ -13,6 +13,8 @@ Mỗi khái niệm ghi: là gì, **dễ nhầm với gì**, nằm ở đâu tron
 | Khoá bi quan, khoá lạc quan | 🟡 | 2026-12-30 |
 | Index | 🟡 | 2026-12-30 |
 | Event | 🔴 | 2026-12-30 |
+| Hộp thư đi (outbox) | 🟡 | 2026-12-30 |
+| Hàng đợi việc bằng khoá | 🟡 | 2026-12-30 |
 | MVC, MVP, REST | 🔴 | 2026-12-30 |
 | Master data | 🟡 | 2026-12-30 |
 
@@ -28,6 +30,7 @@ Mỗi khái niệm ghi: là gì, **dễ nhầm với gì**, nằm ở đâu tron
 - **Dễ nhầm 1:** hàm A gọi hàm B trong cùng class là gọi thẳng, **không đi qua lớp bọc**. A không có transaction thì `@Transactional` trên B không có tác dụng. A đã có thì B chạy chung transaction của A.
 - **Dễ nhầm 2:** mặc định chỉ rollback với `RuntimeException` và `Error`. Checked exception (như `IOException`) thì vẫn **commit**.
 - **Dễ nhầm 3:** transaction không tự chặn hai người mua món cuối. Việc đó cần khoá hoặc câu `UPDATE` có điều kiện.
+- **Ví dụ hay sai:** A không có `@Transactional`, gọi B cùng class có `@Transactional`. B lưu kho bằng `save()` rồi ném lỗi: kho **không** được trả lại, vì `save()` đã tự commit riêng trước đó.
 - **Trong code:** `OrderService.placeOrder` bản 3 tham số gọi bản 4 tham số cùng class. Vẫn đúng vì bản ngoài đã có `@Transactional`.
 
 ### Event
@@ -35,6 +38,11 @@ Mỗi khái niệm ghi: là gì, **dễ nhầm với gì**, nằm ở đâu tron
 - **Khác gọi hàm:** gọi hàm là ra lệnh, phải biết rõ bên kia. Thêm một việc mới thì event chỉ cần thêm người nghe, không sửa nơi phát.
 - **Dễ nhầm:** event **không** tự chạy nền. `@EventListener` chạy ngay, cùng luồng, cùng transaction với nơi phát.
 - **Trong code:** `OrderPlacedEvent` phát ở `OrderService`, nghe ở `OrderPlacedMailListener` (ghi mail vào hộp thư đi).
+
+### Hộp thư đi (outbox)
+- **Là gì:** ghi việc cần làm (như gửi mail) vào một bảng **cùng transaction** với đơn hàng, rồi một job đọc bảng đó và làm, lỗi thì thử lại.
+- **Dễ nhầm:** lưu đơn xong mới đẩy vào hàng đợi là chưa đủ. App chết đúng giữa hai bước đó thì đơn có mà mail mất.
+- **Trong code:** `mail_outbox`, `MailOutboxDispatcher`.
 
 ## Database
 
@@ -46,6 +54,11 @@ Mỗi khái niệm ghi: là gì, **dễ nhầm với gì**, nằm ở đâu tron
 | `UPDATE` có điều kiện | `... SET quantity = quantity - 1 WHERE quantity >= 1`, sửa được 0 dòng là hết hàng | Trừ một con số |
 
 - **Trong code:** trừ kho dùng cách thứ ba (`IProductRepository.reserveStock`); sửa đơn dùng `@Version`; đổi kho bán online dùng khoá bi quan (`IWarehouseRepository`).
+
+### Nhiều người cùng nhận việc tiếp theo
+- **Vấn đề:** 3 nhân viên cùng bấm "nhận đơn", cả ba cùng thấy đơn đầu tiên.
+- **Khoá lạc quan:** không trùng, nhưng người thua **bị lỗi và phải thử lại**, không phải đứng đợi. Đợi là khoá bi quan.
+- **Hợp hơn:** khoá một dòng và **bỏ qua dòng người khác đang giữ**, mỗi người ra ngay một đơn khác nhau. PostgreSQL: `FOR UPDATE SKIP LOCKED`; SQL Server: `READPAST`.
 
 ### Index
 - **Là gì:** bảng tra đã sắp xếp, giúp tìm dòng mà không phải đọc cả bảng, giống mục lục sách.

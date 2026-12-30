@@ -2,6 +2,7 @@
 
 > **Đích:** lên junior/mid backend. Giải thích được cách Spring hoạt động, xử lý được nhiều người dùng cùng lúc, và nói rõ được vì sao chọn cách này mà không chọn cách kia.
 > **Sản phẩm để kể:** một service quản lý kho riêng, phục vụ nhiều app (Me&Be trước, coffee-pos sau).
+> **Vấn đề thật để kể:** kho và cửa hàng không đồng bộ, có đoạn phải nhờ người nhập tay nên số bị lệch.
 > **Cách làm:** Claude viết code và giải thích kỹ; giải thích kể theo vấn đề (lỗi gì sẽ xảy ra, có mấy cách, vì sao chọn cách này); bạn nói lại bằng lời của mình. Khái niệm ghi ở [CONCEPTS.md](CONCEPTS.md), đầu mỗi buổi hỏi lại vài cái cũ. Không có hạn: lúc nào rảnh thì mở file này, làm tiếp mục đang dở.
 
 ## Đang ở đâu
@@ -49,11 +50,11 @@ Mỗi chặng bắt đầu từ một **vấn đề**, công nghệ chỉ là c�
 *Vấn đề: đơn bị chậm, làm sao biết chậm ở service nào?*
 
 - [ ] **4.1** Theo dõi request xuyên service, số đo, cảnh báo.
-- [ ] **4.2** Docker, Kubernetes trên máy, rồi cloud nếu có ngân sách; chạy hai bản cùng lúc, tắt một bản lúc đang bán.
+- [ ] **4.2** Docker, Kubernetes chạy ngay trên máy (0 đồng); chạy hai bản cùng lúc, tắt một bản lúc đang bán.
 - [ ] **4.3** Lô, hạn dùng, xuất hàng gần hết hạn trước.
 - [ ] **4.4 Soạn hàng**: vị trí kệ, gom nhiều đơn một lượt, sắp đường đi, quét mã báo lấy nhầm, nhiều nhân viên không nhận trùng việc. Đo quãng đường trước và sau. Học: hàng đợi việc bằng khoá, mô hình hoá nghiệp vụ, thuật toán.
 - [ ] **4.5 AI**: hỏi đáp về kho bằng tiếng Việt, AI chỉ đọc qua API có phân quyền, không tự bịa số.
-- [ ] **4.6** README có sơ đồ, kết quả test tải, các quyết định và lý do; kịch bản demo ngắn.
+- [ ] **4.6** README có sơ đồ, kết quả test tải, các quyết định và lý do; video demo ngắn thay cho link chạy thật.
 
 ## Quyết định tạm
 
