@@ -179,7 +179,11 @@ Bảng module và chiều phụ thuộc: [docs/CORE_PLAN.md](docs/CORE_PLAN.md) 
 
 - Mọi đường huỷ hoặc hoàn đơn đi qua `OrderService.close` để hàng luôn về kho. Đơn đã giao, đã huỷ, đã hoàn thì không đổi trạng thái được nữa.
 - Mapper viết tay, không còn ModelMapper. `open-in-view` tắt: map sang DTO trong service.
-- FE và BE phải deploy cùng lúc: trang đơn hàng dùng `/order/page`, chi tiết user dùng `/order/userId={id}`.
+- FE và BE phải deploy cùng lúc: FE chỉ gọi `/api/v1/...`. Đường dẫn cũ vẫn chạy, không thêm mới.
+- Đăng nhập: JWT 30 phút, refresh token trong cookie `mebe_refresh`. Chạy HTTPS thì đặt `COOKIE_SECURE=true`. FE và BE phải cùng site (khác cổng hoặc subdomain thì được), nếu không trình duyệt không gửi cookie.
+- Mail đơn hàng, chào mừng, báo có hàng đi qua `mail_outbox`. Mail `FAILED` muốn gửi lại: đặt `status='PENDING', attempts=0`.
+- Job mới có `@Scheduled` phải kèm `@SchedulerLock`.
+- `Instant` ghi xuống DB theo múi giờ của JVM. Đừng đổi TZ của server đang có dữ liệu.
 - Job xoá ảnh Cloudinary đã bỏ. Ảnh cũ không dùng nữa sẽ nằm lại trên Cloudinary.
 
 ## Vấn đề phát hiện (để xử lý ở phase sau)

@@ -20,7 +20,7 @@ Trình duyệt
   ← GlobalExceptionHandler   nếu có lỗi: đổi exception thành mã HTTP + thông báo
 ```
 
-Lần theo với `GET /order/page`: [OrderController.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/controller/OrderController.java) → [OrderQueryService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/service/impl/OrderQueryService.java) → [IOrderRepository.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/repository/IOrderRepository.java) → [OrderMapper.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/mapper/OrderMapper.java).
+Lần theo với `GET /api/v1/orders`: [OrderController.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/controller/OrderController.java) → [OrderQueryService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/service/impl/OrderQueryService.java) → [IOrderRepository.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/repository/IOrderRepository.java) → [OrderMapper.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/mapper/OrderMapper.java).
 
 ## 2. Bean và dependency injection
 
@@ -49,7 +49,8 @@ Lần theo với `GET /order/page`: [OrderController.java](../BE/Project_MeBe/sr
 
 - Quan hệ để `LAZY`: [Order.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/entity/Order.java). Cần dữ liệu liên quan thì lấy cùng lúc bằng `@EntityGraph` hoặc `JOIN FETCH` để tránh N+1. [RepositoryQueryTest.java](../BE/Project_MeBe/src/test/java/com/n3/mebe/persistence/RepositoryQueryTest.java) đếm số câu SQL để chứng minh.
 - `open-in-view=false`: ra khỏi service là hết session. Vì vậy map sang DTO **trong** service.
-- Schema do Flyway quản lý (`resources/db/migration`). File đã chạy thì không sửa, muốn đổi thì thêm file `V8__...sql`.
+- `Instant` cho thời điểm, `LocalDate` cho ngày không có giờ (ngày sinh). "Hết ngày 19" phải tính theo giờ Việt Nam: `endOf` trong [VoucherService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/voucher/service/impl/VoucherService.java).
+- Schema do Flyway quản lý (`resources/db/migration`). File đã chạy thì không sửa, muốn đổi thì thêm file `V11__...sql`.
 
 ## 7. Transaction
 
@@ -69,14 +70,19 @@ Lần theo với `GET /order/page`: [OrderController.java](../BE/Project_MeBe/sr
 | Kiểu | Dùng khi | Ví dụ |
 |---|---|---|
 | `@EventListener` | Hai việc phải cùng thành công hoặc cùng huỷ | Tạo sản phẩm → ghi tồn đầu: [ProductCreatedEvent.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/catalog/event/ProductCreatedEvent.java) |
-| `@TransactionalEventListener(AFTER_COMMIT)` | Việc phụ, hỏng cũng không được làm hỏng việc chính | Đặt hàng xong → gửi mail: [OrderPlacedMailListener.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/listener/OrderPlacedMailListener.java) |
+| `@TransactionalEventListener(AFTER_COMMIT)` | Việc phụ, hỏng cũng không được làm hỏng việc chính | Có hàng trở lại → báo khách đang chờ: [BackInStockListener.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/wishlist/listener/BackInStockListener.java) |
 
 Cách thứ ba là **đảo chiều phụ thuộc**: [VoucherUsage.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/voucher/service/VoucherUsage.java) là câu hỏi do `voucher` đặt ra, `order` trả lời bằng [OrderVoucherUsage.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/service/impl/OrderVoucherUsage.java).
+
+**Outbox:** gửi mail là gọi ra ngoài, không rollback được. [OrderPlacedMailListener.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/order/listener/OrderPlacedMailListener.java) chỉ *ghi* mail vào bảng `mail_outbox` cùng transaction với đơn hàng, [MailOutboxDispatcher.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/notification/service/impl/MailOutboxDispatcher.java) gửi sau và tự thử lại. Đơn hàng có thì mail không thể mất, kể cả khi app chết giữa chừng.
+
+**Job định kỳ:** `@Scheduled` chạy ở mọi instance. `@SchedulerLock` trong [ProductService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/catalog/service/impl/ProductService.java) bảo đảm chỉ một nơi chạy, cấu hình ở [SchedulerConfig.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/shared/config/SchedulerConfig.java).
 
 ## 10. Security
 
 - Đọc phần chú thích đầu [CustomFilterSecurity.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/auth/security/CustomFilterSecurity.java): URL quyết định *có cần đăng nhập*, `@PreAuthorize` quyết định *cần quyền gì*.
 - JWT chỉ chứa user là ai. Quyền được nạp ở mỗi request từ [IamAuthorityService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/iam/service/IamAuthorityService.java) (có cache), nên admin thu quyền là có hiệu lực ngay, không đợi token hết hạn.
+- JWT không thu hồi được nên chỉ sống 30 phút. Hết hạn thì FE đổi bằng refresh token: dùng một lần, lưu dạng băm, nằm trong cookie HttpOnly. Đọc [RefreshTokenService.java](../BE/Project_MeBe/src/main/java/com/n3/mebe/auth/service/RefreshTokenService.java) và [RefreshTokenServiceTest.java](../BE/Project_MeBe/src/test/java/com/n3/mebe/auth/service/RefreshTokenServiceTest.java) để thấy cách phát hiện token bị đánh cắp.
 - Code kiểm tra **permission**, không kiểm tra role. Chi tiết ở [IAM.md](IAM.md).
 
 ## 11. Test
@@ -101,9 +107,9 @@ Lệnh thứ hai chạy thêm test tích hợp, cần Docker đang mở.
 
 ## 12. Bài tập
 
-1. **Dễ:** thêm `GET /voucher/page` phân trang, làm theo `/order/page`.
+1. **Dễ:** cho `GET /api/v1/vouchers` phân trang, làm theo `GET /api/v1/orders`.
 2. **Dễ:** thêm trường "lý do hoàn" có giới hạn 200 ký tự vào API hoàn đơn, kèm test validate.
-3. **Vừa:** đổi `/user/list` sang phân trang, sửa cả trang admin. Đếm câu SQL trước và sau.
+3. **Vừa:** trang danh mục đang tải mọi sản phẩm (`/api/v1/products/all`). Thêm lọc theo danh mục vào `GET /api/v1/products` rồi sửa trang đó.
 4. **Vừa:** huỷ đơn thì trả lại lượt voucher. Nghĩ xem nên gọi thẳng `IVoucherService` hay dùng event, và vì sao.
 5. **Khó:** thêm module `loyalty` cộng điểm khi đơn "Đã giao". Không sửa module `order` ngoài việc phát một event. `ArchitectureTest` sẽ cho biết bạn có đi đúng hướng không.
 6. **Khó:** xoá `AND p.quantity >= :qty` trong `reserveStock`, chạy `StockConcurrencyTest`, giải thích vì sao đỏ, rồi trả lại như cũ.
@@ -118,4 +124,4 @@ Lệnh thứ hai chạy thêm test tích hợp, cần Docker đang mở.
 
 ## Còn chưa đẹp
 
-Đừng bắt chước những chỗ này: đường dẫn kiểu `/oId={id}`, `java.util.Date`, service trả `boolean` luôn đúng, `/user/list` và `/product/list` lấy hết dữ liệu, mail gửi đồng bộ. Danh sách việc còn lại ở cuối [CORE_PLAN.md](CORE_PLAN.md).
+Đừng bắt chước những chỗ này: service trả `boolean` luôn đúng, `/api/v1/products/all` lấy hết dữ liệu, `refund` và `status` của đơn nhận mã đơn trong body thay vì trên đường dẫn. Đường dẫn kiểu `/order/oId={id}` chỉ còn để client cũ chạy được.

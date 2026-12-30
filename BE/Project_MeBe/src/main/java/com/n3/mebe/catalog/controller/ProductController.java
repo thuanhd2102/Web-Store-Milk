@@ -23,7 +23,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/product")
 @RequiredArgsConstructor
 public class ProductController {
 
@@ -39,7 +38,7 @@ public class ProductController {
 
     // Create a product
     @PreAuthorize("hasAuthority('product:create')")
-    @PostMapping(value = "/create_product", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = {"/api/v1/products", "/product/create_product"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createProduct(@RequestPart("file") MultipartFile file, @RequestPart("product") String productJson) {
 
         ProductRequest request = jsonPart.read(productJson, ProductRequest.class);
@@ -52,7 +51,7 @@ public class ProductController {
 
     // Update a product by id
     @PreAuthorize("hasAuthority('product:update')")
-    @PutMapping("/update_product={id}")
+    @PutMapping({"/api/v1/products/{id}", "/product/update_product={id}"})
     public ResponseEntity<?> updateProduct(@PathVariable("id") int id,
                                            @RequestPart(value = "file", required = false) MultipartFile file,
                                            @RequestPart("product") String productJson) {
@@ -66,14 +65,14 @@ public class ProductController {
     }
 
     @PreAuthorize("hasAuthority('product:update')")
-    @PutMapping("/update_status/product_id={prId}")
+    @PutMapping({"/api/v1/products/{prId}/status", "/product/update_status/product_id={prId}"})
     boolean updateStatus(@PathVariable("prId") int prId, @RequestParam ProductStatus status) {
         return productService.setStatus(prId, status);
     }
 
     // Delete product by id
     @PreAuthorize("hasAuthority('product:delete')")
-    @DeleteMapping("/delete/product_id={id}")
+    @DeleteMapping("/product/delete/product_id={id}")
     String deleteProduct(@PathVariable("id") int id) {
         productService.deleteProduct(id);
         return "Product deleted";
@@ -81,7 +80,7 @@ public class ProductController {
 
     // Delete Real product by id
     @PreAuthorize("hasAuthority('product:delete')")
-    @DeleteMapping("/delete_real/product_id={id}")
+    @DeleteMapping({"/api/v1/products/{id}", "/product/delete_real/product_id={id}"})
     String deleteProductReal(@PathVariable("id") int id) {
         productService.deleteProductReal(id);
         return "Product deleted real";
@@ -93,12 +92,12 @@ public class ProductController {
      */
 
     // Response list product
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/products/all", "/product/list"})
     List<ProductResponse> listProduct() {
         return productService.getListProduct();
     }
 
-    @GetMapping("/page")
+    @GetMapping({"/api/v1/products", "/product/page"})
     PageResponse<ProductResponse> productsPage(@RequestParam(defaultValue = "") String name,
                                                @RequestParam(defaultValue = "0") int page,
                                                @RequestParam(defaultValue = "20") int size) {
@@ -106,62 +105,62 @@ public class ProductController {
     }
 
     // Response a product by id
-    @GetMapping("/{id}")
+    @GetMapping({"/api/v1/products/{id}", "/product/{id}"})
     ProductResponse productById(@PathVariable("id") int id) {
         return productService.getProductByIdResponse(id);
     }
 
     // Response product_subcategory
-    @GetMapping("/list_subcate={slug}")
+    @GetMapping({"/api/v1/products/sub-category/{slug}", "/product/list_subcate={slug}"})
     List<ProductResponse> listProductBySubCate(@PathVariable("slug") String slug) {
         return productService.getProductResponseList(slug);
     }
 
     // Response list a product by id or name
-    @GetMapping("/search")
+    @GetMapping({"/api/v1/products/search", "/product/search"})
     List<ProductResponse> searchProduct(@RequestParam String name) {
         return productService.getListProductByName(name);
     }
 
     // Response list a product sort by create at asc
-    @GetMapping("/list/create_at_asc")
+    @GetMapping("/product/list/create_at_asc")
     List<ProductResponse> sortCreatAtAsc() {
         return productService.getListProductCreatedAtAsc();
     }
 
     // Response list a product sort by create at desc
-    @GetMapping("/list/create_at_desc")
+    @GetMapping({"/api/v1/products/newest", "/product/list/create_at_desc"})
     List<ProductResponse> sortCreatAtDesc() {
         return productService.getListProductCreatedAtDesc();
     }
 
-    @GetMapping("/list/price_desc")
+    @GetMapping("/product/list/price_desc")
     List<ProductResponse> sortProductByPriceDesc() {
         return productService.getListProductByPriceDesc();
     }
 
-    @GetMapping("/list/price_asc")
+    @GetMapping("/product/list/price_asc")
     List<ProductResponse> sortProductByPriceAsc() {
         return productService.getListProductByPriceAcs();
     }
 
     // chua can
-    @GetMapping("/list/sort_min_max")
+    @GetMapping("/product/list/sort_min_max")
     List<ProductResponse> sortProductByPriceAsc(@RequestParam BigDecimal min, @RequestParam BigDecimal max) {
         return productService.sortProductByPriceMinToMax(min, max);
     }
 
-    @GetMapping("/list/acs_name")
+    @GetMapping("/product/list/acs_name")
     List<ProductResponse> sortProductAToZ() {
         return productService.sortProductByAToZ();
     }
 
-    @GetMapping("/list/desc_name")
+    @GetMapping("/product/list/desc_name")
     List<ProductResponse> sortProductZToA() {
         return productService.sortProductByZToA();
     }
 
-    @GetMapping("/list/best_seller")
+    @GetMapping({"/api/v1/products/best-sellers", "/product/list/best_seller"})
     List<ProductResponse> getProductBestSeller() {
         return productService.getProductBestSeller();
     }

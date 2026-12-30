@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/address")
 @RequiredArgsConstructor
 public class AddressController {
 
@@ -30,7 +29,7 @@ public class AddressController {
      */
 
     @PreAuthorize("@access.isSelfOr(#userId, 'address:manage:all')")
-    @PostMapping("/create/{userId}")
+    @PostMapping({"/api/v1/users/{userId}/addresses", "/address/create/{userId}"})
     ResponseEntity<ResponseData> createAddress(
             @Valid @RequestBody CreateAddressRequest request,
             @PathVariable("userId") int userId) {
@@ -49,7 +48,7 @@ public class AddressController {
     }
 
     @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
-    @PutMapping("/update/{id}")
+    @PutMapping({"/api/v1/addresses/{id}", "/address/update/{id}"})
     ResponseEntity<ResponseData> updateAddress(@Valid @RequestBody UpdateAddressRequest request,
             @PathVariable("id") int addressId) {
         boolean check = addressSerivce.updateAddress(addressId, request);
@@ -67,7 +66,7 @@ public class AddressController {
     }
 
     @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
-    @PutMapping("/update/default/{id}")
+    @PutMapping({"/api/v1/addresses/{id}/default", "/address/update/default/{id}"})
     ResponseEntity<ResponseData> updateDef(@PathVariable("id") int addressId, @RequestParam boolean defaultValue) {
         boolean check = addressSerivce.updateDefault(addressId, defaultValue);
         ResponseData responseData = new ResponseData();
@@ -84,7 +83,7 @@ public class AddressController {
     }
 
     @PreAuthorize("@access.can('address:manage', 'address', #addressId)")
-    @DeleteMapping("/delete/{id}")
+    @DeleteMapping({"/api/v1/addresses/{id}", "/address/delete/{id}"})
     ResponseEntity<ResponseData> deleteAddress(@PathVariable("id") int addressId) {
         addressSerivce.deleteAddress(addressId);
         ResponseData responseData = new ResponseData();
@@ -101,7 +100,7 @@ public class AddressController {
 
     // Response address by user ID
     @PreAuthorize("@access.isSelfOr(#id, 'user:read:all')")
-    @GetMapping("/list/{userId}")
+    @GetMapping({"/api/v1/users/{userId}/addresses", "/address/list/{userId}"})
     List<AddressResponse> getAddressByUserId(@PathVariable("userId") int id) {
         return addressSerivce.getAddressesUser(id);
     }

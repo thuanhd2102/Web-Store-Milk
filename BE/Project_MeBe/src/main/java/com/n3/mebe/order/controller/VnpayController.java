@@ -30,7 +30,6 @@ import java.util.Map;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/payment")
 @RequiredArgsConstructor
 public class VnpayController {
 
@@ -46,7 +45,7 @@ public class VnpayController {
 
     @PreAuthorize("#request.guest != null or @access.isSelf(#request.userId)")
     @RateLimit(name = "checkout", max = 20)
-    @PostMapping("/create")
+    @PostMapping({"/api/v1/payments/vnpay", "/api/payment/create"})
     ResponseEntity<?> createPayment(
             @Valid @RequestBody PlaceOrderRequest request,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) throws JacksonException {
@@ -67,7 +66,7 @@ public class VnpayController {
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
-    @GetMapping("/payment_info")
+    @GetMapping("/api/payment/payment_info")
     ResponseEntity<?> transaction(@RequestParam Map<String, String> params) {
 
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
@@ -83,7 +82,7 @@ public class VnpayController {
      * VNPay đòi đúng JSON {RspCode, Message} nên ghi thẳng response, không qua GlobalResponseAdvice.
      * RspCode 00/02: đã ghi nhận, VNPay ngừng gọi. Mã khác: VNPay sẽ gọi lại.
      */
-    @GetMapping("/vnpay_ipn")
+    @GetMapping("/api/payment/vnpay_ipn")
     void ipn(@RequestParam Map<String, String> params, HttpServletResponse response) throws IOException {
         String code;
         String message;

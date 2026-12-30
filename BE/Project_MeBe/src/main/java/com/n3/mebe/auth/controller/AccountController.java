@@ -19,14 +19,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Người chưa có tài khoản tự đăng ký. Đường dẫn vẫn là /user/... vì FE đang gọi như vậy. */
 @Slf4j
 @RestController
-@RequestMapping("/user")
 @RequiredArgsConstructor
 public class AccountController {
 
@@ -39,7 +37,7 @@ public class AccountController {
     private final AccountMailer mailer;
 
     @RateLimit(name = "signup", max = 10, windowSeconds = 600)
-    @PostMapping("/signup")
+    @PostMapping({"/api/v1/auth/signup", "/user/signup"})
     public ResponseEntity<ResponseData> register(@Valid @RequestBody UserCreateRequest request) {
         User user = accountService.register(request);
         try {
@@ -52,7 +50,7 @@ public class AccountController {
     }
 
     @RateLimit(name = "otp-send", max = 5, windowSeconds = 600)
-    @PostMapping("/send_otp_mail")
+    @PostMapping({"/api/v1/auth/otp", "/user/send_otp_mail"})
     public ResponseEntity<ResponseData> sendOtp(
             @RequestParam @NotBlank(message = Rules.EMAIL_REQUIRED) @Email(message = Rules.EMAIL_MSG) String email) {
         boolean sent = guestAccountService.sendOtp(email);
@@ -60,21 +58,21 @@ public class AccountController {
     }
 
     @RateLimit(name = "otp-check", max = 20)
-    @PostMapping("/check_otp")
+    @PostMapping({"/api/v1/auth/otp/verify", "/user/check_otp"})
     public ResponseEntity<String> checkOtp(@RequestParam String email, @RequestParam String otp) {
         otpService.verify(email, otp);
         return ResponseEntity.ok("Xác minh thành công");
     }
 
     @RateLimit(name = "signup", max = 10, windowSeconds = 600)
-    @PostMapping("/signup_guest")
+    @PostMapping({"/api/v1/auth/signup/guest", "/user/signup_guest"})
     public ResponseEntity<ResponseData> registerGuest(@Valid @RequestBody UserCreateRequest request) {
         guestAccountService.register(request);
         return result(true, "Đăng ký thành công");
     }
 
     /** Điền sẵn form đăng ký từ đơn đã đặt. Công khai, nhưng email phải vừa xác minh bằng OTP. */
-    @GetMapping("/check_email_guest")
+    @GetMapping({"/api/v1/auth/guest-contact", "/user/check_email_guest"})
     public OrderContactResponse getGuestContact(@RequestParam String email) {
         return guestAccountService.getContact(email);
     }

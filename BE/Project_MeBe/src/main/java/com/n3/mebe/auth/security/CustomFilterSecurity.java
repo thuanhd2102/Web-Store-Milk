@@ -60,6 +60,11 @@ public class CustomFilterSecurity {
             "/v3/api-docs/**",
             "/swagger-ui.html",
             "/swagger-ui/**",
+            "/api/v1/categories/**",
+            "/api/v1/sub-categories/**",
+            "/api/v1/products/**",
+            "/api/v1/vouchers/**",
+            // Đường dẫn cũ của bốn nhóm trên
             "/category/**",
             "/sub_category/**",
             "/product/**",
@@ -80,6 +85,8 @@ public class CustomFilterSecurity {
             "/user/signup_guest",
             "/user/send_otp_mail",
             "/user/check_otp",
+            "/api/v1/orders",
+            "/api/v1/payments/vnpay",
             "/order/create_cod",
             "/api/payment/create"
     };

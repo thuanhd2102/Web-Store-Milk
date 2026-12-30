@@ -34,7 +34,6 @@ import java.util.Map;
 
 @Slf4j
 @RestController
-@RequestMapping("/order")
 @RequiredArgsConstructor
 public class OrderController {
 
@@ -61,7 +60,7 @@ public class OrderController {
 
 
     // VNPay chuyển trình duyệt của khách về đây sau khi thanh toán. Công khai (không có JWT), tin cậy nhờ chữ ký VNPay.
-    @GetMapping("/create_vnpay")
+    @GetMapping("/order/create_vnpay")
     public void createOrderByVNPay(
             @RequestParam Map<String, String> vnp_Params,
             HttpServletResponse response) throws IOException {
@@ -89,7 +88,7 @@ public class OrderController {
     // Create order cod
     @PreAuthorize("#orderRequest.guest != null or @access.isSelf(#orderRequest.userId)")
     @RateLimit(name = "checkout", max = 20)
-    @PostMapping("/create_cod")
+    @PostMapping({"/api/v1/orders", "/order/create_cod"})
     public ResponseEntity<TransactionStatusDTO> createOrderByCOD(
             @Valid @RequestBody PlaceOrderRequest orderRequest,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
@@ -110,28 +109,28 @@ public class OrderController {
 
     // Update order by id
     @PreAuthorize("hasAuthority('order:update')")
-    @PutMapping("/update/orId={id}")
+    @PutMapping({"/api/v1/orders/{id}", "/order/update/orId={id}"})
     public OrderResponse updateOrder(@PathVariable("id") int orId, @Valid @RequestBody UpdateOrderRequest request) {
         return orderService.updateOrder(orId, request);
     }
 
     // Update order by id
     @PreAuthorize("hasAuthority('order:refund')")
-    @PutMapping("/refund")
+    @PutMapping({"/api/v1/orders/refund", "/order/refund"})
     public OrderResponse refundOrder(@Valid @RequestBody OrderRefundRequest request) {
         return orderService.refundOrder(request);
     }
 
     // Cancel order by id
     @PreAuthorize("@access.can('order:cancel', 'order', #id)")
-    @PutMapping("/cancel/orId={id}")
+    @PutMapping({"/api/v1/orders/{id}/cancel", "/order/cancel/orId={id}"})
     public String cancelOrder(@PathVariable("id") int id, @Valid @RequestBody CancelOrderRequest request) {
         return orderService.cancelOrder(id, request);
     }
 
     // Cancel order by id
     @PreAuthorize("hasAuthority('order:update')")
-    @PutMapping("/status")
+    @PutMapping({"/api/v1/orders/status", "/order/status"})
     public String setStatusOrder(@Valid @RequestBody OrderStatusRequest request) {
         return orderService.setStatusOrder(request);
     }
@@ -142,13 +141,13 @@ public class OrderController {
      */
 
     @PreAuthorize("hasAuthority('order:read:all')")
-    @GetMapping("/list")
+    @GetMapping({"/api/v1/orders/all", "/order/list"})
     public List<OrderResponse> getOrdersList() {
         return orderQueryService.getOrdersList();
     }
 
     @PreAuthorize("hasAuthority('order:read:all')")
-    @GetMapping("/page")
+    @GetMapping({"/api/v1/orders", "/order/page"})
     public PageResponse<OrderResponse> getOrdersPage(@RequestParam(defaultValue = "0") int page,
                                                      @RequestParam(defaultValue = "20") int size) {
         return orderQueryService.getOrdersPage(page, size);
@@ -156,27 +155,27 @@ public class OrderController {
 
     //search Order by Email
     @PreAuthorize("hasAuthority('order:read:all')")
-    @GetMapping("/search_order/email/")
+    @GetMapping({"/api/v1/orders/search/email", "/order/search_order/email/"})
     public List<OrderResponse> searchOrderEmail(@RequestParam String email) {
         return orderQueryService.getOrdersListEmail(email);
     }
 
     //search Order by phone number
     @PreAuthorize("hasAuthority('order:read:all')")
-    @GetMapping("/search_order/phone/")
+    @GetMapping({"/api/v1/orders/search/phone", "/order/search_order/phone/"})
     public List<OrderResponse> searchOrder(@RequestParam String phone) {
         return orderQueryService.getOrdersListPhone(phone);
     }
 
     //search Order by id
     @PreAuthorize("@access.can('order:read', 'order', #orderId)")
-    @GetMapping("/oId={id}")
+    @GetMapping({"/api/v1/orders/{id}", "/order/oId={id}"})
     public OrderResponse getOrderByID(@PathVariable("id") int orderId) {
         return orderQueryService.getOrderResponse(orderId);
     }
 
     @PreAuthorize("@access.can('order:read', 'order-code', #code)")
-    @GetMapping("/code={code}")
+    @GetMapping({"/api/v1/orders/code/{code}", "/order/code={code}"})
     public OrderResponse getOrderByCode(@PathVariable("code") String code) {
         return orderQueryService.getOrderCodeResponse(code);
     }
