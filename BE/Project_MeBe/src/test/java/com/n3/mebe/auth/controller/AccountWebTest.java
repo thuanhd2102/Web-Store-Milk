@@ -3,13 +3,17 @@ package com.n3.mebe.auth.controller;
 import com.n3.mebe.auth.security.CustomFilterSecurity;
 import com.n3.mebe.auth.security.CustomUserDetailService;
 import com.n3.mebe.auth.security.JwtUtilHelper;
+import com.n3.mebe.auth.dto.LoginResponse;
+import com.n3.mebe.auth.service.AccountMailer;
+import com.n3.mebe.auth.service.GuestAccountService;
 import com.n3.mebe.auth.service.ILoginService;
 import com.n3.mebe.auth.service.impl.OtpService;
-import com.n3.mebe.notification.service.ISendMailService;
+import com.n3.mebe.shared.exception.AppException;
+import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.security.AccessGuard;
 import com.n3.mebe.shared.security.AuthorityResolver;
-import com.n3.mebe.user.controller.UserController;
-import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.user.entity.User;
+import com.n3.mebe.user.service.IUserAccountService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,11 +23,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.MediaType;
-import org.springframework.mail.MailSendException;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Định dạng response mà FE dựa vào khi đăng nhập / đăng ký. */
-@WebMvcTest(controllers = {LoginController.class, UserController.class})
+@WebMvcTest(controllers = {LoginController.class, AccountController.class})
 @Import({CustomFilterSecurity.class, JwtUtilHelper.class, AccessGuard.class})
 @TestPropertySource(properties = "jwt.privateKey=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk=")
 class AccountWebTest {
@@ -41,8 +45,9 @@ class AccountWebTest {
     @Autowired MockMvc mvc;
 
     @MockitoBean ILoginService loginService;
-    @MockitoBean IUserService userService;
-    @MockitoBean ISendMailService mailService;
+    @MockitoBean IUserAccountService accountService;
+    @MockitoBean GuestAccountService guestAccountService;
+    @MockitoBean AccountMailer mailer;
     @MockitoBean OtpService otpService;
     @MockitoBean AuthorityResolver authorityResolver;
     @MockitoBean CustomUserDetailService userDetailService;
@@ -56,9 +61,7 @@ class AccountWebTest {
 
     @Test
     void login_returnsTokenAndRole() throws Exception {
-        when(loginService.checkLogin("a", "b")).thenReturn(true);
-        when(loginService.getUserId("a")).thenReturn(1);
-        when(loginService.getUserRole("a")).thenReturn("admin");
+        when(loginService.login("a", "b")).thenReturn(new LoginResponse("jwt", "admin"));
 
         mvc.perform(post("/login").param("username", "a").param("password", "b"))
                 .andExpect(status().isOk())
@@ -68,6 +71,7 @@ class AccountWebTest {
 
     @Test
     void wrongPassword_is401WithMessage() throws Exception {
+        when(loginService.login("a", "sai")).thenThrow(new AppException(ErrorCode.LOGIN_FAILED));
         mvc.perform(post("/login").param("username", "a").param("password", "sai"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").isNotEmpty());
@@ -75,8 +79,8 @@ class AccountWebTest {
 
     @Test
     void signup_succeedsEvenIfWelcomeMailFails() throws Exception {
-        when(userService.createUser(any())).thenReturn(true);
-        when(mailService.sendMailCreateSuccess(any())).thenThrow(new MailSendException("smtp"));
+        when(accountService.register(any())).thenReturn(new User());
+        doThrow(new AppException(ErrorCode.MAIL_SEND_FAILED)).when(mailer).sendWelcome(any());
 
         mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("""
                         {"firstName":"An","lastName":"Trần","username":"an","email":"a@b.vn","password":"123456",
@@ -96,7 +100,7 @@ class AccountWebTest {
                 .andExpect(jsonPath("$.data.birthOfDate").exists())
                 .andExpect(jsonPath("$.data.phoneNumber").exists())
                 .andExpect(jsonPath("$.data.lastName").doesNotExist());
-        verify(userService, never()).createUser(any());
+        verify(accountService, never()).register(any());
     }
 
     @Test
@@ -108,6 +112,6 @@ class AccountWebTest {
         mvc.perform(post("/user/send_otp_mail"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Dữ liệu gửi lên không hợp lệ"));
-        verify(mailService, never()).sendOtpCheckEmailExist(any());
+        verify(guestAccountService, never()).sendOtp(any());
     }
 }

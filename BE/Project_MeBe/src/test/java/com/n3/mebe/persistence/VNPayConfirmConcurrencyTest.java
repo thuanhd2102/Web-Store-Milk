@@ -18,7 +18,7 @@ import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.repository.IPaymentRepository;
 import com.n3.mebe.payment.service.impl.PaymentService;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.payment.service.VNPayService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,16 +82,16 @@ class VNPayConfirmConcurrencyTest {
         productRepository.deleteAll();
         InventoryTestSupport.onlineWarehouse(jdbc);
 
-        ProductService productService = new ProductService(productRepository, null, null, null, null, null, stockService);
+        ProductService productService = new ProductService(productRepository, null, null, null, null);
         OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
-                new PaymentService(paymentRepository), paymentRepository, null, null);
+                new PaymentService(paymentRepository), null);
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         IOrderService transactional = mock(IOrderService.class);
         when(transactional.placeOrder(any(), any(), any())).thenAnswer(i ->
                 tx.execute(s -> real.placeOrder(i.getArgument(0), i.getArgument(1), i.getArgument(2))));
         vnPayService = mock(VNPayService.class);
-        checkout = new VNPayCheckoutService(vnPayService, transactional, paymentRepository);
+        checkout = new VNPayCheckoutService(vnPayService, transactional, new PaymentService(paymentRepository));
     }
 
     @Test
@@ -120,7 +120,7 @@ class VNPayConfirmConcurrencyTest {
         request.setItem(List.of(new OrderItemRequest(productId, 2)));
         BigDecimal amount = new BigDecimal("200000");
         when(vnPayService.verify(any())).thenReturn(Optional.of(new VNPayCallback("REF1", "TXN1", amount, true, "00")));
-        when(vnPayService.findPending("REF1")).thenReturn(Optional.of(new PendingPayment(request, amount, null)));
+        when(vnPayService.findPending("REF1", PlaceOrderRequest.class)).thenReturn(Optional.of(new PendingPayment<>(request, amount, null)));
 
         int calls = 10;
         ExecutorService pool = Executors.newFixedThreadPool(calls);

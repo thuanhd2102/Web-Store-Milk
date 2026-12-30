@@ -31,6 +31,5 @@ public class UserResponse {
     private Date updateAt;
     private Date deleteAt;
     private List<UserAddressResponse> listAddress;
-    private List<UserOrderResponse> order;
 
 }

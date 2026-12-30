@@ -1,6 +1,5 @@
 package com.n3.mebe.user.repository;
 
-import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

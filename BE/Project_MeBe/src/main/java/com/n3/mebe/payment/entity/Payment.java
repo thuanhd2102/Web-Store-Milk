@@ -1,7 +1,6 @@
 package com.n3.mebe.payment.entity;
 
 import java.math.BigDecimal;
-import com.n3.mebe.order.entity.Order;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -26,9 +25,9 @@ public class Payment {
     @Column(name = "payment_id")
     private int paymentId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "order_id")
-    private Order order;
+    /** Chỉ giữ id: thanh toán không cần biết đơn hàng gồm những gì. */
+    @Column(name = "order_id")
+    private int orderId;
 
     private BigDecimal amount;
 

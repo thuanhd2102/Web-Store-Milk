@@ -1,4 +1,4 @@
-package com.n3.mebe.payment.controller;
+package com.n3.mebe.order.controller;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -15,7 +15,7 @@ import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.payment.dto.response.PaymentResponse;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
 import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.payment.service.VNPayService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;

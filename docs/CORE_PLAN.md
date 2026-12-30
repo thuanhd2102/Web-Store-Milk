@@ -16,7 +16,7 @@ Làm thẳng trên code đang chạy, không viết lại. Mỗi phần một nh
 
 ## 2. Ranh giới module (`refactor/module-boundaries`)
 
-Hiện 11/12 module phụ thuộc vòng vào nhau. Đích đến, module chỉ được gọi module nằm **bên phải**:
+Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module chỉ được gọi module nằm **bên phải**:
 
 | Module | Được dùng |
 |---|---|
@@ -29,13 +29,15 @@ Hiện 11/12 module phụ thuộc vòng vào nhau. Đích đến, module chỉ �
 | `auth` | `user`, `order`, `notification` |
 | `iam` | `user` |
 
-- [ ] Module dưới cần báo cho module trên thì phát event hoặc khai báo interface để module trên cài đặt.
-- [ ] `notification` chỉ biết gửi mail; nội dung mail do module sở hữu dữ liệu soạn.
-- [ ] Test ArchUnit: đúng bảng trên, không vòng, controller không gọi repository.
+- [x] Module dưới cần báo cho module trên thì phát event hoặc khai báo interface để module trên cài đặt.
+- [x] `notification` chỉ biết gửi mail; nội dung mail do module sở hữu dữ liệu soạn.
+- [x] Test ArchUnit: đúng bảng trên, không vòng, controller không gọi repository.
+- [x] Tách `UserService`: tạo tài khoản (`UserAccountService`), mật khẩu (`PasswordService`), tra cứu và sửa (`UserService`).
+- [x] Mapper viết tay thay ModelMapper: sai tên trường là lỗi biên dịch.
+- [x] API đổi: thông tin user không còn kèm danh sách đơn (`order`), thay bằng `GET /order/userId={id}`; bỏ `GET /login/check-token` không ai gọi (đưa token lên URL).
 
 ## 3. Dịch vụ gọn, dữ liệu trả về trong service (`refactor/service-layer`)
 
-- [ ] Tách `UserService`; một chỗ duy nhất tạo tài khoản; dùng chung bean `PasswordEncoder`.
 - [ ] Service đọc có `@Transactional(readOnly = true)`, service ghi có `@Transactional`; tắt `open-in-view`.
 - [ ] Trang đơn hàng của admin phân trang ở server.
 - [ ] Bỏ code chết, `printStackTrace`, `System.out`; tắt in SQL mặc định.
@@ -55,4 +57,4 @@ Chạy bản cũ và bản mới trên cùng một bản sao DB, gọi hơn 100 
 
 ## Để sau
 
-MapStruct thay ModelMapper, `Instant` thay `java.util.Date`, REST hoá đường dẫn, phân trang trang người dùng và trang sản phẩm, khoá job khi chạy nhiều instance (ShedLock), gửi mail bất đồng bộ có lưu lại, refresh token.
+`Instant` thay `java.util.Date`, REST hoá đường dẫn, phân trang trang người dùng và trang sản phẩm, khoá job khi chạy nhiều instance (ShedLock), gửi mail bất đồng bộ có lưu lại, refresh token.

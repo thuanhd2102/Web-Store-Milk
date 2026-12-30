@@ -107,8 +107,9 @@ public class CustomFilterSecurity {
         return http.build();
     }
 
+    /** static: tạo được trước class này, vì UserService (mà class này cần gián tiếp) cũng dùng nó. */
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 

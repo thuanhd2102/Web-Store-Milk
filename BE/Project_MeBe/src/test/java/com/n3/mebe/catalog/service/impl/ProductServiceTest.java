@@ -26,12 +26,7 @@ class ProductServiceTest {
     @Mock
     private com.n3.mebe.catalog.repository.ISubCategoryRepository subCategoryRepository;
     @org.mockito.Spy
-    private com.n3.mebe.catalog.mapper.ProductMapper productMapper = new com.n3.mebe.catalog.mapper.ProductMapper(null);
-
-    @Mock
-    private com.n3.mebe.wishlist.repository.IWishListRepository wishListRepository;
-    @Mock
-    private com.n3.mebe.notification.service.impl.SendMailService sendMailService;
+    private com.n3.mebe.catalog.mapper.ProductMapper productMapper = new com.n3.mebe.catalog.mapper.ProductMapper();
 
     @InjectMocks
     private ProductService productService;
@@ -53,21 +48,6 @@ class ProductServiceTest {
         assertThat(product.getQuantity()).isEqualTo(5);
         assertThat(product.getTotalSold()).isEqualTo(7);
         assertThat(product.getStatus()).isEqualTo(ProductStatus.IN_STOCK);
-    }
-
-    @Test
-    void backInStock_failedMailKeepsCustomerWaiting() {
-        var failed = new com.n3.mebe.wishlist.entity.WishList();
-        var sent = new com.n3.mebe.wishlist.entity.WishList();
-        when(wishListRepository.findWishListsByProduct(PRODUCT_ID, com.n3.mebe.wishlist.entity.WishListStatus.WAITING))
-                .thenReturn(java.util.List.of(failed, sent));
-        when(sendMailService.createSendEmailWishListNotifications(org.mockito.ArgumentMatchers.any()))
-                .thenThrow(new org.springframework.mail.MailSendException("SMTP lỗi")).thenReturn(true);
-
-        productService.sendEmailWishListDone(PRODUCT_ID);
-
-        assertThat(failed.getStatus()).isEqualTo(com.n3.mebe.wishlist.entity.WishListStatus.WAITING);
-        assertThat(sent.getStatus()).isEqualTo(com.n3.mebe.wishlist.entity.WishListStatus.AVAILABLE);
     }
 
     @Test

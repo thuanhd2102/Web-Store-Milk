@@ -3,7 +3,6 @@ package com.n3.mebe.user.repository;
 
 import java.util.Optional;
 import com.n3.mebe.user.entity.Address;
-import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.user.entity.User;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;

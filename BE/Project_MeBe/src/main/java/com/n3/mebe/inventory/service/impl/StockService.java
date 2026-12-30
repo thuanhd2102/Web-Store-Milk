@@ -1,6 +1,7 @@
 package com.n3.mebe.inventory.service.impl;
 
 import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.event.ProductCreatedEvent;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.inventory.entity.StockMovementType;
 import com.n3.mebe.inventory.service.IStockService;
@@ -8,6 +9,7 @@ import com.n3.mebe.inventory.service.StockLedger;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,10 +56,12 @@ public class StockService implements IStockService {
         }
     }
 
-    @Override
+    /** Tồn đầu của sản phẩm mới tạo, vào kho online. Lỗi ở đây thì sản phẩm cũng không được tạo. */
+    @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
-    public void openStock(int productId, int quantity) {
-        ledger.post(ledger.onlineWarehouse().getWarehouseId(), Map.of(productId, quantity), StockMovementType.OPENING,
+    public void onProductCreated(ProductCreatedEvent event) {
+        ledger.post(ledger.onlineWarehouse().getWarehouseId(),
+                Map.of(event.productId(), event.openingQuantity()), StockMovementType.OPENING,
                 null, "Tồn khi tạo sản phẩm");
     }
 }

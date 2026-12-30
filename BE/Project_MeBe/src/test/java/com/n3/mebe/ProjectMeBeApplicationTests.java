@@ -8,8 +8,8 @@ import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.repository.IPaymentRepository;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.service.VNPayService;
 import org.mockito.Mockito;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -150,7 +150,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private IOrderService orderService;
     @Autowired
-    private IPaymentRepository paymentRepository;
+    private IPaymentService paymentService;
 
     /** URL quay về + IPN tới cùng lúc trên SQL Server thật (khoá, unique index có điều kiện của V5). */
     @Test
@@ -167,8 +167,8 @@ class ProjectMeBeApplicationTests {
 
         VNPayService vnPay = Mockito.mock(VNPayService.class);
         Mockito.when(vnPay.verify(Mockito.any())).thenReturn(Optional.of(new VNPayCallback("IT-REF", "IT-TXN", amount, true, "00")));
-        Mockito.when(vnPay.findPending("IT-REF")).thenReturn(Optional.of(new PendingPayment(request, amount, null)));
-        VNPayCheckoutService checkout = new VNPayCheckoutService(vnPay, orderService, paymentRepository);
+        Mockito.when(vnPay.findPending("IT-REF", PlaceOrderRequest.class)).thenReturn(Optional.of(new PendingPayment<>(request, amount, null)));
+        VNPayCheckoutService checkout = new VNPayCheckoutService(vnPay, orderService, paymentService);
 
         ExecutorService pool = Executors.newFixedThreadPool(6);
         List<VNPayCheckoutService.Status> statuses = new ArrayList<>();

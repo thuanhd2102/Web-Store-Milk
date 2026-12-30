@@ -1,7 +1,5 @@
 package com.n3.mebe.user.service.impl;
 
-import com.n3.mebe.auth.service.impl.OtpService;
-import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.user.dto.request.UserCreateRequest;
@@ -9,12 +7,12 @@ import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
 import com.n3.mebe.user.dto.request.UserUpdateRequest;
 import com.n3.mebe.user.event.UserAccessChangedEvent;
 import com.n3.mebe.user.entity.User;
+import com.n3.mebe.user.entity.UserRole;
 import com.n3.mebe.user.entity.UserStatus;
 import com.n3.mebe.user.repository.IUserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,37 +35,42 @@ import static org.mockito.Mockito.when;
 class UserServiceAccountTest {
 
     @Mock IUserRepository users;
-    @Mock IOrderRepository orders;
-    @Mock OtpService otpService;
     @Mock StringRedisTemplate redis;
     @Mock ApplicationEventPublisher events;
-    @InjectMocks UserService service;
+    private UserService service;
+    private PasswordService passwords;
+    private UserAccountService accounts;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
+    @BeforeEach
+    void setUp() {
+        service = new UserService(users, null, encoder, null, events);
+        passwords = new PasswordService(users, encoder, redis);
+        accounts = new UserAccountService(users, encoder, events);
+    }
+
     @Test
-    void guestSignup_needsVerifiedEmail_andSavesIt() {
+    void register_isAlwaysMember_andTellsIam() {
         UserCreateRequest request = new UserCreateRequest();
         request.setEmail("a@mail.com");
         request.setPassword("secret1");
 
-        service.updateGuestToUser(request);
+        User saved = accounts.register(request);
 
-        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
-        verify(users).save(saved.capture());
-        assertThat(saved.getValue().getEmail()).isEqualTo("a@mail.com");
-        verify(otpService).clearVerified("a@mail.com");
+        verify(users).save(saved);
+        assertThat(saved.getEmail()).isEqualTo("a@mail.com");
+        assertThat(saved.getRole()).isEqualTo(UserRole.MEMBER);
+        assertThat(encoder.matches("secret1", saved.getPassword())).isTrue();
+        verify(events).publishEvent(any(UserAccessChangedEvent.class));
     }
 
     @Test
-    void unverifiedEmail_cannotSignUpAsGuest_norReadGuestInfo() {
-        doThrow(new AppException(ErrorCode.EMAIL_NOT_VERIFIED)).when(otpService).requireVerified("a@mail.com");
+    void register_duplicateEmail_createsNothing() {
         UserCreateRequest request = new UserCreateRequest();
         request.setEmail("a@mail.com");
-
-        assertThatThrownBy(() -> service.updateGuestToUser(request)).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.getGuestByEmailResponse("a@mail.com")).isInstanceOf(AppException.class);
-        verifyNoInteractions(orders);
+        when(users.existsByEmail("a@mail.com")).thenReturn(true);
+        assertThatThrownBy(() -> accounts.register(request)).isInstanceOf(AppException.class);
         verify(users, never()).save(any());
     }
 
@@ -76,7 +79,7 @@ class UserServiceAccountTest {
         User user = forgotUser();
         when(redis.delete("password:reset:7")).thenReturn(true);
 
-        assertThat(service.changePassword(7, "1234567890", "newPass1")).contains("thành công");
+        assertThat(passwords.changePassword(7, "1234567890", "newPass1")).contains("thành công");
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(encoder.matches("newPass1", user.getPassword())).isTrue();
     }
@@ -84,14 +87,14 @@ class UserServiceAccountTest {
     @Test
     void expiredTempPassword_isRejected() {
         forgotUser();
-        assertThatThrownBy(() -> service.changePassword(7, "1234567890", "newPass1")).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> passwords.changePassword(7, "1234567890", "newPass1")).isInstanceOf(AppException.class);
     }
 
     @Test
     void wrongTempPassword_changesNothing_andKeepsMarker() {
         forgotUser();
 
-        assertThatThrownBy(() -> service.changePassword(7, "0000000000", "newPass1")).isInstanceOf(AppException.class)
+        assertThatThrownBy(() -> passwords.changePassword(7, "0000000000", "newPass1")).isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_INCORRECT);
         verify(redis, never()).delete(any(String.class));
         verify(users, never()).save(any());

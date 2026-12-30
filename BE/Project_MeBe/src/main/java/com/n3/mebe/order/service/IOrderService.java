@@ -11,11 +11,7 @@ import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
 
-import java.util.List;
-
 public interface IOrderService {
-
-    List<OrderResponse> getOrdersList();
 
     /**
      * Đặt hàng trong 1 transaction; với thanh toán online chỉ gọi sau khi cổng thanh toán báo thành công.
@@ -35,13 +31,5 @@ public interface IOrderService {
 
     Order getOrder(int orId);
 
-    OrderResponse getOrderResponse(int orId);
-
-    OrderResponse getOrderCodeResponse(String code);
-
     String setStatusOrder(OrderStatusRequest request);
-
-    List<OrderResponse> getOrdersListEmail(String email);
-
-    List<OrderResponse> getOrdersListPhone(String phone);
 }

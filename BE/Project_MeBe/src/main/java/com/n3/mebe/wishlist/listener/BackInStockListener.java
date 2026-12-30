@@ -1,7 +1,7 @@
 package com.n3.mebe.wishlist.listener;
 
-import com.n3.mebe.catalog.service.impl.ProductService;
 import com.n3.mebe.inventory.event.ProductBackInStockEvent;
+import com.n3.mebe.wishlist.service.IWishListService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -16,13 +16,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class BackInStockListener {
 
-    private final ProductService productService;
+    private final IWishListService wishListService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onBackInStock(ProductBackInStockEvent event) {
         try {
-            productService.sendEmailWishListDone(event.productId());
+            wishListService.notifyBackInStock(event.productId());
         } catch (RuntimeException e) {
             log.error("Không gửi được mail báo có hàng cho sản phẩm {}", event.productId(), e);
         }

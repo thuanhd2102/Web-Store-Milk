@@ -1,78 +1,39 @@
 package com.n3.mebe.auth.service.impl;
 
-import lombok.RequiredArgsConstructor;
-
-import com.n3.mebe.user.dto.response.UserResponse;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.auth.dto.LoginResponse;
+import com.n3.mebe.auth.security.JwtUtilHelper;
+import com.n3.mebe.auth.service.ILoginService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.mapper.UserMapper;
-import com.n3.mebe.user.repository.IUserRepository;
-import com.n3.mebe.auth.service.ILoginService;
+import com.n3.mebe.user.entity.User;
+import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.service.IUserService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-
 @Service
-
 @RequiredArgsConstructor
 public class LoginService implements ILoginService {
 
-    private final IUserRepository userRepository;
+    private final IUserService userService;
 
     private final PasswordEncoder passwordEncoder;
 
-    private final UserMapper userMapper;
+    private final JwtUtilHelper jwtUtilHelper;
 
     @Override
-    public List<UserResponse> getAllUser() {
-        return userRepository.findAll().stream().map(userMapper::toShallowUserResponse).toList();
-    }
-
-    @Override
-    public boolean checkLogin(String userName, String password) {
-        User user = userRepository.findByUsername(userName);
-        if (user == null || password == null) {
-            return false; // sai username: cùng thông báo như sai mật khẩu, không lộ username nào tồn tại
-        }
+    public LoginResponse login(String username, String password) {
+        // Sai tên và sai mật khẩu cùng một thông báo, không lộ tên nào tồn tại
+        User user = userService.findByUsername(username)
+                .orElseThrow(() -> new AppException(ErrorCode.LOGIN_FAILED));
         if (user.getStatus() == UserStatus.BANNED) {
             throw new AppException(ErrorCode.BAN_ACCOUNT);
-        }else {
-            //Tham số đầu tiên là chưa được mã hoá, tham số sau đã được mã hoá
-            return  passwordEncoder.matches(password, user.getPassword());
         }
-    }
-
-    @Override
-    public int getUserId(String username) {
-        User user = userRepository.findByUsername(username);
-        if (user == null) {
-            throw new AppException(ErrorCode.NO_USER_EXIST);
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new AppException(ErrorCode.LOGIN_FAILED);
         }
-        return user.getUserId();
+        String role = user.getRole() != null ? user.getRole().getLabel() : null;
+        return new LoginResponse(jwtUtilHelper.generateToken(username, user.getUserId()), role);
     }
-
-    @Override
-    public String getUserRole(String username) {
-        User user = userRepository.findByUsername(username);
-        if (user != null) {
-            return user.getRole() != null ? user.getRole().getLabel() : null;
-        }
-        return null;
-    }
-
-//
-//    @Override
-//    public boolean checkLogin(String userName, String password) {
-//        if (userName == null || password == null) {
-//            return false;
-//        }else if (userName.equals("user1") && password.equals("123")){
-//            return true;
-//        }else{
-//            return false;
-//        }
-//    }
-
 }

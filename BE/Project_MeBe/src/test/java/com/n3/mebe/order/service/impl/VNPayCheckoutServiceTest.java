@@ -7,8 +7,8 @@ import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.repository.IPaymentRepository;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.service.VNPayService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
@@ -42,13 +42,13 @@ class VNPayCheckoutServiceTest {
     @Mock
     private IOrderService orderService;
     @Mock
-    private IPaymentRepository paymentRepository;
+    private IPaymentService paymentService;
 
     @InjectMocks
     private VNPayCheckoutService checkout;
 
     private final PlaceOrderRequest request = new PlaceOrderRequest();
-    private final PendingPayment pending = new PendingPayment(request, AMOUNT, null);
+    private final PendingPayment<PlaceOrderRequest> pending = new PendingPayment<>(request, AMOUNT, null);
 
     @Test
     void validPayment_createsOrderOnce() {
@@ -65,8 +65,8 @@ class VNPayCheckoutServiceTest {
         when(vnPayService.verify(PARAMS)).thenReturn(Optional.empty());
 
         assertThat(checkout.confirm(PARAMS).status()).isEqualTo(Status.INVALID_SIGNATURE);
-        verifyNoInteractions(orderService, paymentRepository);
-        verify(vnPayService, never()).findPending(any());
+        verifyNoInteractions(orderService, paymentService);
+        verify(vnPayService, never()).findPending(any(), any());
     }
 
     @Test
@@ -90,7 +90,7 @@ class VNPayCheckoutServiceTest {
     @Test
     void repeatedCallback_isAlreadyConfirmed() {
         givenCallback(AMOUNT, true);
-        when(paymentRepository.existsByGatewayTxnRef("REF1")).thenReturn(true);
+        when(paymentService.isRecorded("REF1")).thenReturn(true);
 
         assertThat(checkout.confirm(PARAMS).status()).isEqualTo(Status.ALREADY_CONFIRMED);
         verifyNoInteractions(orderService);
@@ -99,7 +99,7 @@ class VNPayCheckoutServiceTest {
     @Test
     void expiredPending_isNotFound() {
         givenCallback(AMOUNT, true);
-        when(vnPayService.findPending("REF1")).thenReturn(Optional.empty());
+        when(vnPayService.findPending("REF1", PlaceOrderRequest.class)).thenReturn(Optional.empty());
 
         assertThat(checkout.confirm(PARAMS).status()).isEqualTo(Status.NOT_FOUND);
     }
@@ -108,7 +108,7 @@ class VNPayCheckoutServiceTest {
     void lostRace_isAlreadyConfirmed_notFailure() {
         givenCallback(AMOUNT, true);
         givenPending(pending);
-        when(paymentRepository.existsByGatewayTxnRef("REF1")).thenReturn(false, true);
+        when(paymentService.isRecorded("REF1")).thenReturn(false, true);
         when(orderService.placeOrder(any(), any(), any())).thenThrow(new DataIntegrityViolationException("unique"));
 
         assertThat(checkout.confirm(PARAMS).status()).isEqualTo(Status.ALREADY_CONFIRMED);
@@ -145,7 +145,7 @@ class VNPayCheckoutServiceTest {
                 new VNPayCallback("REF1", "TXN1", amount, paid, paid ? "00" : "24")));
     }
 
-    private void givenPending(PendingPayment value) {
-        when(vnPayService.findPending("REF1")).thenReturn(Optional.of(value));
+    private void givenPending(PendingPayment<PlaceOrderRequest> value) {
+        when(vnPayService.findPending("REF1", PlaceOrderRequest.class)).thenReturn(Optional.of(value));
     }
 }

@@ -82,10 +82,10 @@ class CodDoubleClickTest {
         productRepository.deleteAll();
         InventoryTestSupport.onlineWarehouse(jdbc);
 
-        ProductService productService = new ProductService(productRepository, null, null, null, null, null, stockService);
+        ProductService productService = new ProductService(productRepository, null, null, null, null);
         OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
-                new PaymentService(paymentRepository), paymentRepository, null, null);
+                new PaymentService(paymentRepository), null);
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         IOrderService transactional = mock(IOrderService.class);
         when(transactional.placeOrder(any(), any(), any(), any())).thenAnswer(i ->

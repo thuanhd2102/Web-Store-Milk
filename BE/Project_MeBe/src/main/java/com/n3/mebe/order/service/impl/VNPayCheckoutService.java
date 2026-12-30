@@ -1,12 +1,13 @@
 package com.n3.mebe.order.service.impl;
 
+import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.dto.PendingPayment;
 import com.n3.mebe.payment.dto.VNPayCallback;
 import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.repository.IPaymentRepository;
-import com.n3.mebe.payment.service.impl.VNPayService;
+import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.service.VNPayService;
 import com.n3.mebe.shared.exception.AppException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +48,7 @@ public class VNPayCheckoutService {
 
     private final IOrderService orderService;
 
-    private final IPaymentRepository paymentRepository;
+    private final IPaymentService paymentService;
 
     public Result confirm(Map<String, String> params) {
         VNPayCallback callback = vnPayService.verify(params).orElse(null);
@@ -56,10 +57,10 @@ public class VNPayCheckoutService {
             return new Result(Status.INVALID_SIGNATURE, "Invalid payment signature");
         }
         String txnRef = callback.txnRef();
-        if (paymentRepository.existsByGatewayTxnRef(txnRef)) {
+        if (paymentService.isRecorded(txnRef)) {
             return new Result(Status.ALREADY_CONFIRMED, null);
         }
-        PendingPayment pending = vnPayService.findPending(txnRef).orElse(null);
+        PendingPayment<PlaceOrderRequest> pending = vnPayService.findPending(txnRef, PlaceOrderRequest.class).orElse(null);
         if (pending == null) {
             if (callback.paid()) {
                 logRefund(callback, "không còn đơn chờ thanh toán");
@@ -80,7 +81,7 @@ public class VNPayCheckoutService {
         return createOrder(callback, pending);
     }
 
-    private Result createOrder(VNPayCallback callback, PendingPayment pending) {
+    private Result createOrder(VNPayCallback callback, PendingPayment<PlaceOrderRequest> pending) {
         String txnRef = callback.txnRef();
         try {
             orderService.placeOrder(pending.order(), PaymentMethod.VNPAY,
@@ -88,7 +89,7 @@ public class VNPayCheckoutService {
         } catch (RuntimeException e) {
             // Lần gọi song song đã tạo đơn trước: lần này đụng unique index, hoặc thấy hết hàng/hết lượt voucher
             // do chính lần kia vừa lấy. Transaction của lần này đã rollback nên không trừ kho 2 lần.
-            if (paymentRepository.existsByGatewayTxnRef(txnRef)) {
+            if (paymentService.isRecorded(txnRef)) {
                 return new Result(Status.ALREADY_CONFIRMED, null);
             }
             if (e instanceof AppException app) {

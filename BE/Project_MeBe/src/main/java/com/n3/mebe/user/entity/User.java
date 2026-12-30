@@ -1,8 +1,5 @@
 package com.n3.mebe.user.entity;
 
-import com.n3.mebe.order.entity.Order;
-import com.n3.mebe.catalog.entity.Review;
-
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -63,10 +60,4 @@ public class User {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
     List<Address> listAddress = new ArrayList<>();
-
-    @OneToMany(mappedBy = "user")
-    List<Review> reviewsUser = new ArrayList<>();
-
-    @OneToMany(mappedBy = "user")
-    List<Order> orders = new ArrayList<>();
 }

@@ -39,10 +39,10 @@ class EndpointSecurityCoverageTest {
     private static final Set<String> PUBLIC_WRITE_ENDPOINTS = Set.of(
             "LoginController#signin",
             "ForgotPasswordController#createSendEmail",
-            "UserController#createUser",
-            "UserController#updateGuestToUser",
-            "UserController#sendOtpEmailExist",
-            "UserController#checkOtp");
+            "AccountController#register",
+            "AccountController#registerGuest",
+            "AccountController#sendOtp",
+            "AccountController#checkOtp");
 
     private static PermissionCatalog catalog;
     private static List<Method> handlers;

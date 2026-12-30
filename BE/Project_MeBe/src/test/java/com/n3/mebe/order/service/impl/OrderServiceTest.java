@@ -19,11 +19,9 @@ import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
-import com.n3.mebe.payment.entity.Payment;
 import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.entity.PaymentStatus;
-import com.n3.mebe.payment.repository.IPaymentRepository;
 import com.n3.mebe.payment.service.IPaymentService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
@@ -50,6 +48,7 @@ import java.util.TreeMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -66,8 +65,6 @@ class OrderServiceTest {
     private IOrderRepository orderRepository;
     @Mock
     private IOrderDetailsRepository orderDetailsRepository;
-    @Mock
-    private IPaymentRepository paymentRepository;
     @Mock
     private IProductService productService;
     @Mock
@@ -112,7 +109,7 @@ class OrderServiceTest {
         assertThat(detail.getPrice()).isEqualByComparingTo("100000");
         assertThat(detail.getSalePrice()).isEqualByComparingTo("80000");
         assertThat(detail.getQuantity()).isEqualTo(2);
-        verify(paymentService).savePayment(order, null);
+        verify(paymentService).savePayment(order.getOrderId(), order.getTotalAmount(), PaymentMethod.COD, null);
         verify(eventPublisher).publishEvent(any(OrderPlacedEvent.class));
     }
 
@@ -127,7 +124,7 @@ class OrderServiceTest {
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.PRODUCT_QUANTITY_END);
         verify(orderRepository, never()).save(any());
-        verify(paymentService, never()).savePayment(any(), any());
+        verify(paymentService, never()).savePayment(anyInt(), any(), any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -154,7 +151,7 @@ class OrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(order.getUser()).isSameAs(user);
-        verify(paymentService).savePayment(order, paid);
+        verify(paymentService).savePayment(order.getOrderId(), order.getTotalAmount(), PaymentMethod.VNPAY, paid);
     }
 
     @Test
@@ -168,7 +165,7 @@ class OrderServiceTest {
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
         verify(orderRepository, never()).save(any());
-        verify(paymentService, never()).savePayment(any(), any());
+        verify(paymentService, never()).savePayment(anyInt(), any(), any(), any());
     }
 
     @Test
@@ -184,7 +181,6 @@ class OrderServiceTest {
         Order order = order(OrderStatus.PENDING_CONFIRMATION);
         order.setWarehouseId(3);
         order.setOrderCode("ABC");
-        Payment payment = new Payment();
         Product product = new Product();
         product.setProductId(10);
         OrderDetail detail = new OrderDetail();
@@ -192,7 +188,6 @@ class OrderServiceTest {
         detail.setQuantity(2);
 
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
-        when(paymentRepository.findByOrderOrderId(ORDER_ID)).thenReturn(payment);
         when(orderDetailsRepository.findByOrderOrderId(ORDER_ID)).thenReturn(List.of(detail));
 
         CancelOrderRequest request = new CancelOrderRequest();
@@ -202,7 +197,7 @@ class OrderServiceTest {
         assertThat(msg).isEqualTo("Hủy thành công");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.getNote()).isEqualTo("Đổi ý");
-        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(paymentService).setStatus(ORDER_ID, PaymentStatus.CANCELLED);
         verify(stockService).returnSale(3, Map.of(10, 2), "ABC");
         verify(orderRepository).save(order);
     }
@@ -225,13 +220,11 @@ class OrderServiceTest {
     @Test
     void setStatus_cancelled_restocksEvenWhenShipping() {
         Order order = soldOrder(OrderStatus.SHIPPING);
-        Payment payment = new Payment();
-        when(paymentRepository.findByOrderOrderId(ORDER_ID)).thenReturn(payment);
 
         orderService.setStatusOrder(statusRequest(OrderStatus.CANCELLED));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
-        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(paymentService).setStatus(ORDER_ID, PaymentStatus.CANCELLED);
         verify(stockService).returnSale(3, Map.of(10, 2), "ABC");
     }
 
@@ -266,14 +259,12 @@ class OrderServiceTest {
     @Test
     void setStatus_delivered_marksPaid() {
         Order order = order(OrderStatus.SHIPPING);
-        Payment payment = new Payment();
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
-        when(paymentRepository.findByOrderOrderId(ORDER_ID)).thenReturn(payment);
 
         orderService.setStatusOrder(statusRequest(OrderStatus.DELIVERED));
 
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
-        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        verify(paymentService).setStatus(ORDER_ID, PaymentStatus.PAID);
         verify(stockService, never()).returnSale(any(), any(), any());
     }
 

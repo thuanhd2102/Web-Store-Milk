@@ -1,8 +1,9 @@
 package com.n3.mebe.notification.service;
 
-import com.n3.mebe.notification.dto.GmailSendResponse;
-import jakarta.mail.MessagingException;
+import com.n3.mebe.notification.dto.MailMessage;
 
 public interface IMailService {
-    void sendHtmlMail(GmailSendResponse response, String templateName) throws MessagingException;
+
+    /** @throws com.n3.mebe.shared.exception.AppException MAIL_SEND_FAILED nếu không gửi được */
+    void send(MailMessage message);
 }
