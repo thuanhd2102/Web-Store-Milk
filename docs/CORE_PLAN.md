@@ -45,8 +45,8 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 
 ## 4. Quan sát hệ thống (`feature/observability`)
 
-- [ ] Actuator health check cho Docker; mỗi request có mã, mã đó nằm trong log và header trả về.
-- [ ] Tài liệu API (OpenAPI / Swagger UI), mặc định tắt, bật bằng biến môi trường.
+- [x] Actuator health check cho Docker; mỗi request có mã, mã đó nằm trong log và header trả về.
+- [x] Tài liệu API (OpenAPI / Swagger UI), mặc định tắt, bật bằng biến môi trường.
 
 ## 5. Tài liệu học (`docs/learn-spring`)
 

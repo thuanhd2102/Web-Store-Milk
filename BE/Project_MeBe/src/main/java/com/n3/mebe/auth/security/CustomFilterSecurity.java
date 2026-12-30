@@ -53,6 +53,12 @@ public class CustomFilterSecurity {
 
     /** Chỉ GET là công khai (xem sản phẩm, danh mục, voucher; VNPay gọi về). Tạo/sửa/xoá cần đăng nhập + quyền. */
     static final String[] PUBLIC_GET_ENDPOINTS = {
+            // Chỉ trả UP/DOWN, không có chi tiết
+            "/actuator/health/**",
+            // Tài liệu API: 404 khi API_DOCS_ENABLED không bật
+            "/v3/api-docs/**",
+            "/swagger-ui.html",
+            "/swagger-ui/**",
             "/category/**",
             "/sub_category/**",
             "/product/**",

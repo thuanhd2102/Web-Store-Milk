@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.shared.dto.ApiResponse;
 import com.n3.mebe.shared.dto.ResponseData;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,11 @@ public class GlobalResponseAdvice implements ResponseBodyAdvice<Object> {
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+        // Actuator và Swagger có định dạng riêng, bọc lại thì công cụ đọc chúng không hiểu
+        Class<?> controller = returnType.getContainingClass();
+        if (!controller.getName().startsWith("com.n3.mebe.") && !ErrorController.class.isAssignableFrom(controller)) {
+            return false;
+        }
         Class<?> parameterType = returnType.getParameterType();
         if (Void.TYPE.equals(parameterType) || Void.class.equals(parameterType)) {
             return false;
