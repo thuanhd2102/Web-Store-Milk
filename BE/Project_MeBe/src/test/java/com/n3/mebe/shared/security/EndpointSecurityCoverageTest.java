@@ -38,6 +38,8 @@ class EndpointSecurityCoverageTest {
     /** Endpoint ghi dữ liệu được phép không có @PreAuthorize (khớp CustomFilterSecurity.PUBLIC_*). */
     private static final Set<String> PUBLIC_WRITE_ENDPOINTS = Set.of(
             "LoginController#signin",
+            "LoginController#refresh", // xác thực bằng cookie refresh token
+            "LoginController#logout",
             "ForgotPasswordController#createSendEmail",
             "AccountController#register",
             "AccountController#registerGuest",

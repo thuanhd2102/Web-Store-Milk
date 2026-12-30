@@ -1,5 +1,14 @@
 package com.n3.mebe.auth.controller;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.allOf;
+import java.time.Duration;
+import jakarta.servlet.http.Cookie;
+import com.n3.mebe.auth.dto.AuthSession;
 import com.n3.mebe.auth.security.CustomFilterSecurity;
 import com.n3.mebe.auth.security.CustomUserDetailService;
 import com.n3.mebe.auth.security.JwtUtilHelper;
@@ -38,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Định dạng response mà FE dựa vào khi đăng nhập / đăng ký. */
 @WebMvcTest(controllers = {LoginController.class, AccountController.class})
-@Import({CustomFilterSecurity.class, JwtUtilHelper.class, AccessGuard.class})
+@Import({CustomFilterSecurity.class, RefreshCookie.class, JwtUtilHelper.class, AccessGuard.class})
 @TestPropertySource(properties = "jwt.privateKey=dGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXktdGVzdC1rZXk=")
 class AccountWebTest {
 
@@ -61,12 +70,40 @@ class AccountWebTest {
 
     @Test
     void login_returnsTokenAndRole() throws Exception {
-        when(loginService.login("a", "b")).thenReturn(new LoginResponse("jwt", "admin"));
+        when(loginService.login("a", "b")).thenReturn(session("refresh-1"));
 
         mvc.perform(post("/login").param("username", "a").param("password", "b"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").isNotEmpty())
-                .andExpect(jsonPath("$.data.role").value("admin"));
+                .andExpect(jsonPath("$.data.role").value("admin"))
+                // Refresh token chỉ nằm trong cookie mà JavaScript không đọc được
+                .andExpect(content().string(not(containsString("refresh-1"))))
+                .andExpect(header().string("Set-Cookie", allOf(containsString("mebe_refresh=refresh-1"),
+                        containsString("HttpOnly"), containsString("SameSite=Lax"), containsString("Path=/api/v1/auth"))));
+    }
+
+    @Test
+    void refresh_rotatesCookie_andFailureClearsIt() throws Exception {
+        when(loginService.refresh("cu")).thenReturn(session("moi"));
+        when(loginService.refresh("sai")).thenThrow(new AppException(ErrorCode.SESSION_EXPIRED));
+
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("mebe_refresh", "cu")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.token").value("jwt"))
+                .andExpect(cookie().value("mebe_refresh", "moi"));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("mebe_refresh", "sai")))
+                .andExpect(status().isUnauthorized()).andExpect(cookie().maxAge("mebe_refresh", 0));
+        mvc.perform(post("/api/v1/auth/refresh")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logout_revokesAndClearsCookie() throws Exception {
+        mvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("mebe_refresh", "cu")))
+                .andExpect(status().isOk()).andExpect(cookie().maxAge("mebe_refresh", 0));
+        verify(loginService).logout("cu");
+    }
+
+    private static AuthSession session(String refreshToken) {
+        return new AuthSession(new LoginResponse("jwt", "admin"), refreshToken, Duration.ofDays(30));
     }
 
     @Test

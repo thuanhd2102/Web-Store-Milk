@@ -1,5 +1,6 @@
 package com.n3.mebe.user.service.impl;
 
+import com.n3.mebe.user.event.PasswordChangedEvent;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.user.dto.request.UserCreateRequest;
@@ -46,7 +47,7 @@ class UserServiceAccountTest {
     @BeforeEach
     void setUp() {
         service = new UserService(users, null, encoder, null, events);
-        passwords = new PasswordService(users, encoder, redis);
+        passwords = new PasswordService(users, encoder, redis, events);
         accounts = new UserAccountService(users, encoder, events);
     }
 
@@ -80,6 +81,7 @@ class UserServiceAccountTest {
         when(redis.delete("password:reset:7")).thenReturn(true);
 
         assertThat(passwords.changePassword(7, "1234567890", "newPass1")).contains("thành công");
+        verify(events).publishEvent(new PasswordChangedEvent(7)); // auth thu hồi phiên ở mọi thiết bị
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(encoder.matches("newPass1", user.getPassword())).isTrue();
     }

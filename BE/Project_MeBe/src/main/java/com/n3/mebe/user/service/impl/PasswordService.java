@@ -1,5 +1,7 @@
 package com.n3.mebe.user.service.impl;
 
+import com.n3.mebe.user.event.PasswordChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.util.DataUtils;
@@ -29,6 +31,8 @@ public class PasswordService implements IPasswordService {
 
     private final StringRedisTemplate redis;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Override
     @Transactional
     public String changePassword(int userId, String oldPassword, String newPassword) {
@@ -45,6 +49,7 @@ public class PasswordService implements IPasswordService {
         }
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+        eventPublisher.publishEvent(new PasswordChangedEvent(userId));
         return "Thay đổi mật khẩu thành công";
     }
 
@@ -59,6 +64,7 @@ public class PasswordService implements IPasswordService {
         user.setPassword(passwordEncoder.encode(raw));
         user.setStatus(UserStatus.FORGOT_PASSWORD);
         userRepository.save(user);
+        eventPublisher.publishEvent(new PasswordChangedEvent(user.getUserId()));
         redis.opsForValue().set(TEMPORARY_KEY + user.getUserId(), "1", TEMPORARY_TTL);
         return new TemporaryPassword(user, raw);
     }

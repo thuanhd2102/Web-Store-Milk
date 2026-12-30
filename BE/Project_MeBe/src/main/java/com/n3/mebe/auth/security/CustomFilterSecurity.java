@@ -45,6 +45,7 @@ public class CustomFilterSecurity {
     /** Ai cũng gọi được, mọi method. */
     static final String[] PUBLIC_ENDPOINTS = {
             "/login/**",
+            "/api/v1/auth/**",
             "/forgot_password/**",
             "/signingoogle",
             "/oauth2/**",

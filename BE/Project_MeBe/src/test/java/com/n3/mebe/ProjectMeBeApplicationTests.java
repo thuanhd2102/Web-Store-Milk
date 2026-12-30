@@ -391,4 +391,22 @@ class ProjectMeBeApplicationTests {
         wishListJobs.updateWishListStatus();
         assertThat(jdbcTemplate.queryForObject(overdue, Integer.class)).isZero();
     }
+
+    @Autowired
+    private com.n3.mebe.auth.service.RefreshTokenService refreshTokens;
+
+    /** Phiên đăng nhập (V10): khoá tài khoản là mọi thiết bị bị đăng xuất; xoá user thì phiên mất theo. */
+    @Test
+    void banningUser_revokesSessions_onSqlServer() {
+        jdbcTemplate.update("INSERT INTO [user] (username, email, [status], role, point) VALUES ('phien', 'phien@mail.com', 'active', 'member', 0)");
+        int id = jdbcTemplate.queryForObject("SELECT user_id FROM [user] WHERE username = 'phien'", Integer.class);
+        String token = refreshTokens.rotate(refreshTokens.issue(id).raw()).raw();
+
+        userService.setStatusUserForAdmin(id, com.n3.mebe.user.entity.UserStatus.BANNED);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> refreshTokens.rotate(token))
+                .hasMessage(com.n3.mebe.shared.exception.ErrorCode.SESSION_EXPIRED.getMessage());
+        jdbcTemplate.update("DELETE FROM [user] WHERE user_id = ?", id);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_token WHERE user_id = ?", Integer.class, id)).isZero();
+    }
 }
