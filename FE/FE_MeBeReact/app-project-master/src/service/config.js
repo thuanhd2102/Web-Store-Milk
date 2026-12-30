@@ -17,6 +17,22 @@ https.interceptors.request.use((config) => {
 const isEnvelope = (body) =>
     body !== null && typeof body === "object" && "status" in body && "data" in body && "pageSize" in body;
 
+/** Các API phiên đăng nhập cần gửi và nhận cookie refresh token (HttpOnly). */
+export const WITH_COOKIE = { withCredentials: true };
+const REFRESH_URL = "/api/v1/auth/refresh";
+
+let refreshing = null;
+
+/** Đổi phiên lấy token mới. Nhiều request cùng hết hạn thì chỉ gọi BE một lần. */
+const refreshToken = () => {
+    if (!refreshing) {
+        refreshing = https.post(REFRESH_URL, null, WITH_COOKIE)
+            .then((res) => localService.set(res.data.token))
+            .finally(() => { refreshing = null; });
+    }
+    return refreshing;
+};
+
 /**
  * BE bọc mọi kết quả trong { status, message, data, pageSize, currentPage }.
  * Bóc ra ở đây để các trang đọc thẳng res.data; thông báo lỗi nằm ở error.response.data.msg.
@@ -29,16 +45,28 @@ https.interceptors.response.use(
         }
         return response;
     },
-    (error) => {
+    async (error) => {
         const { response, config } = error;
         if (response && isEnvelope(response.data)) {
             response.data = { ...response.data, msg: response.data.data?.message || response.data.message };
         }
-        // Phiên hết hạn: về trang đăng nhập (trừ chính request đăng nhập bị sai mật khẩu)
-        if (response?.status === 401 && config.headers?.Authorization && config.url !== "/login") {
-            localService.remove();
-            window.location.href = "/signin";
+        const sent = config?.headers?.Authorization;
+        if (response?.status !== 401 || !sent || config.url === REFRESH_URL || config.withCredentials) {
+            return Promise.reject(error);
         }
+        // Token hết hạn: lấy token mới rồi gửi lại đúng request đó, mỗi request chỉ thử một lần
+        if (!config.retried) {
+            try {
+                // Tab khác có thể vừa đổi token xong
+                if (sent === "Bearer " + localService.getToken()) await refreshToken();
+                return await https({ ...config, retried: true });
+            } catch (retryError) {
+                // Lỗi mạng hoặc lỗi của chính request gửi lại thì không đăng xuất
+                if (retryError.response?.status !== 401) return Promise.reject(retryError);
+            }
+        }
+        localService.remove();
+        window.location.href = "/signin";
         return Promise.reject(error);
     }
 );

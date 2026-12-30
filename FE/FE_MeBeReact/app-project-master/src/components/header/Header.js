@@ -5,7 +5,7 @@ import CartPage from "../../pages/cartPage/Cart";
 import WishlistPage from "../../pages/wishlistPage/wishlistPage";
 import { NavLink, useNavigate, useParams } from "react-router-dom";
 import UserDropdown from "./UserDropDown";
-import { localService } from "../../service/localService";
+import { userService } from "../../service/userService";
 import { meBeSrc } from "../../service/meBeSrc";
 import logo from "../../images/Logo_Header_RemoveBackground.png";
 import { jwtDecode } from "jwt-decode";
@@ -53,8 +53,8 @@ export default function Header() {
     /**
      * Logout
      */
-    let handleLogout = () => {
-        localService.remove()
+    let handleLogout = async () => {
+        await userService.logout();
         window.location.reload()
     }
     //-----End Logout-----//

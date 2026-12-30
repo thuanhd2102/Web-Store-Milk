@@ -3,7 +3,7 @@ import "./HeaderAdmin.css";
 import React, { useEffect, useState } from "react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { Link, NavLink } from "react-router-dom";
-import { localService } from "../../service/localService";
+import { userService } from "../../service/userService";
 import { jwtDecode } from "jwt-decode";
 import { meBeSrc } from "../../service/meBeSrc";
 
@@ -37,8 +37,8 @@ export default function HeaderAdmin() {
   /**
     * Logout
     */
-  let handleLogout = () => {
-    localService.remove()
+  let handleLogout = async () => {
+    await userService.logout();
     window.location.href = "/";
   }
   //-----End Logout-----//
