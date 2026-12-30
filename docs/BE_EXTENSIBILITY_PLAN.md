@@ -63,17 +63,17 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 
 - [x] **B1. Nâng Spring Boot 3.3 → 3.5.16 → 4.2.1** (vẫn Java 17). Chi tiết ở REFACTOR_NOTES.
 - [ ] **B2. Java 21 + virtual threads** (`spring.threads.virtual.enabled=true`): tăng thông lượng cho các request chờ I/O (DB, Cloudinary, SMTP) mà không phải đổi code.
-- [ ] **B3. OpenAPI:** `springdoc-openapi`, có Swagger UI tại `/swagger-ui.html`. FE có thể sinh client TypeScript từ đó.
-- [ ] **B4. Quan sát hệ thống:** Actuator (`/actuator/health`, `/actuator/prometheus`), Micrometer, log JSON có `traceId`. Health check dùng luôn cho Docker/K8s.
+- [x] **B3. OpenAPI:** (bật bằng `API_DOCS_ENABLED=true`) `springdoc-openapi`, có Swagger UI tại `/swagger-ui.html`. FE có thể sinh client TypeScript từ đó.
+- [ ] **B4. Quan sát hệ thống:** (đã có health check và mã request trong log; còn metrics) Actuator (`/actuator/health`, `/actuator/prometheus`), Micrometer, log JSON có `traceId`. Health check dùng luôn cho Docker/K8s.
 - [x] **B5. CI GitHub Actions:** build + unit test + integration test (Testcontainers) cho mỗi PR vào `dev`/`main`; build Docker image.
 - [ ] **B6. Docker:** `docker-compose.yml` dùng đường dẫn tương đối; image build bằng `./mvnw spring-boot:build-image` hoặc Dockerfile multi-stage; profile `dev`/`prod` tách riêng.
 - [ ] **B7. Code quality:** Spotless (format), Checkstyle hoặc PMD; JaCoCo đặt ngưỡng coverage cho `order`, `payment`.
 
 ### Giai đoạn C: Ranh giới module (cốt lõi của "dễ mở rộng")
 
-- [ ] **C1. Thêm Spring Modulith** và test `ApplicationModules.of(ProjectMeBeApplication.class).verify()`. Test này đỏ là biết ngay module nào đang chọc vào nội bộ module khác.
+- [x] **C1. Kiểm tra ranh giới module** bằng ArchUnit (`ArchitectureTest`). Phương án ban đầu: Spring Modulith và test `ApplicationModules.of(ProjectMeBeApplication.class).verify()`. Test này đỏ là biết ngay module nào đang chọc vào nội bộ module khác.
 - [ ] **C2. Mỗi module lộ ra 1 API công khai** (ví dụ `catalog.CatalogApi` với `reserveStock`, `getProductSnapshot`), mọi thứ khác để `package-private` hoặc trong `internal`. `order` chỉ được gọi `CatalogApi`, không gọi `ProductService`/`IProductRepository`.
-- [ ] **C3. Bỏ inject class `impl`:** chỉ inject interface (`IUserService` thay cho `UserService`).
+- [x] **C3. Bỏ inject class `impl`:** chỉ inject interface (`IUserService` thay cho `UserService`).
 - [ ] **C4. Giao tiếp bằng event cho việc phụ:** `OrderPlaced`, `OrderCancelled`, `PaymentCompleted`, publish qua `ApplicationEventPublisher`. `notification` nghe bằng `@ApplicationModuleListener` (chạy sau commit, bất đồng bộ, lưu bền nên không mất event). Gửi mail ra khỏi luồng đặt hàng.
 - [ ] **C5. Strategy cho phần hay thêm mới:**
   - `PaymentGateway` (interface) → `VnpayGateway`, `CodGateway`; sau này thêm MoMo, ZaloPay chỉ cần thêm 1 class.
@@ -89,7 +89,7 @@ Thứ tự ưu tiên: **an toàn dữ liệu và bảo mật trước, kiến tr
 
 - [ ] **D1. ShedLock** cho các `@Scheduled` (dùng Redis hoặc bảng DB có sẵn) để mỗi job chỉ chạy 1 lần dù có nhiều instance.
 - [ ] **D2. Cache:** `@Cacheable` trên Redis cho danh mục, chi tiết sản phẩm; xoá cache khi admin sửa.
-- [ ] **D3. Tắt `open-in-view`** sau khi mọi DTO được map trong service (đã chuẩn bị ở Phase 1).
+- [x] **D3. Tắt `open-in-view`** sau khi mọi DTO được map trong service (đã chuẩn bị ở Phase 1).
 - [x] **D4. Rate limit:** gắn `@RateLimit` lên API cần giới hạn (`/login`, `/forgot_password`, OTP, đăng ký, đặt hàng).
 - [ ] **D5. Resilience4j** (timeout, retry, circuit breaker) cho Cloudinary, SMTP, VNPay.
 - [x] **D6. Idempotency-Key** cho `POST /order/create_cod` và `/api/payment/create`: bấm 2 lần chỉ tạo 1 đơn / 1 link VNPay.

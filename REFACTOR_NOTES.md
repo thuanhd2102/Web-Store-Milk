@@ -158,19 +158,7 @@ Hướng dẫn dùng và mở rộng: **`docs/IAM.md`**. Tóm tắt:
 
 Gốc: `BE/Project_MeBe/src/main/java/com/n3/mebe/`. Mỗi module có `controller / service / service.impl / repository / entity / dto.request / dto.response / mapper`.
 
-| Module | Nội dung |
-|---|---|
-| `shared` | `config` (GlobalResponseAdvice, ModelMapperConfig, RedisConfig, SchedulerConfig), `exception` (AppException, ErrorCode, GlobalExceptionHandler), `dto` (ApiResponse, ResponseData, TransactionStatusDTO), `util` (DataUtils), `storage` (CloudinaryConfig, ICloudinaryService, CloudinaryService), `web` (RateLimitInterceptor) |
-| `notification` | MailConfig, ThymeleafTemplateConfig, ConstEmail, GmailSendResponse, IMailService/MailService, ISendMailService/SendMailService |
-| `auth` | LoginController, ForgotPasswordController, ILoginService/LoginService, `security` (CustomFilterSecurity, CustomJwtFilter, CustomUserDetailService, JwtUtilHelper) |
-| `user` | User, Address + controller/service/repo/mapper (UserMapper, AddressMapper, GuestMapper, UserOrderMapper, UserProductMapper) |
-| `catalog` | Category, SubCategory, Product, Review |
-| `order` | Order, OrderDetail (OrderService, OrderDetailsService) |
-| `payment` | Payment, VNPayConfig, VNPayService, PaymentService, VnpayController |
-| `voucher` | Voucher |
-| `wishlist` | WishList |
-
-Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong repo). Lưu ý: các module vẫn gọi trực tiếp class của nhau (vd. `order` → `UserService`, `ProductService`) — sẽ cắt phụ thuộc này ở Phase 3.
+Bảng module và chiều phụ thuộc: [docs/CORE_PLAN.md](docs/CORE_PLAN.md) mục 2, `ArchitectureTest` kiểm tra tự động. Học code theo thứ tự: [docs/LEARN_SPRING.md](docs/LEARN_SPRING.md).
 
 ## Spring Boot 4.2 (B1)
 
@@ -186,6 +174,13 @@ Script dùng để di chuyển: chạy 1 lần bằng Node (không lưu trong re
 - Thứ tự khoá: kho online → kho đang ghi → product → stock_level, productId tăng dần.
 - V7 cấp 4 quyền kho cho mọi role đang có `product:update`, vì trước đây họ sửa được số lượng.
 - Mail báo có hàng gửi khi tồn online từ 0 lên; mail lỗi thì yêu cầu vẫn ở "Chờ thông báo".
+
+## Dọn lõi
+
+- Mọi đường huỷ hoặc hoàn đơn đi qua `OrderService.close` để hàng luôn về kho. Đơn đã giao, đã huỷ, đã hoàn thì không đổi trạng thái được nữa.
+- Mapper viết tay, không còn ModelMapper. `open-in-view` tắt: map sang DTO trong service.
+- FE và BE phải deploy cùng lúc: trang đơn hàng dùng `/order/page`, chi tiết user dùng `/order/userId={id}`.
+- Job xoá ảnh Cloudinary đã bỏ. Ảnh cũ không dùng nữa sẽ nằm lại trên Cloudinary.
 
 ## Vấn đề phát hiện (để xử lý ở phase sau)
 

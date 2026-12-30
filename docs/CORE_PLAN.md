@@ -50,7 +50,7 @@ Trước đây 11/12 module phụ thuộc vòng vào nhau. Giờ mỗi module ch
 
 ## 5. Tài liệu học (`docs/learn-spring`)
 
-- [ ] `docs/LEARN_SPRING.md`: khái niệm Spring, trỏ tới file thật trong dự án, thứ tự đọc, bài tập.
+- [x] `docs/LEARN_SPRING.md`: khái niệm Spring, trỏ tới file thật trong dự án, thứ tự đọc, bài tập.
 
 ## Cách kiểm tra
 
