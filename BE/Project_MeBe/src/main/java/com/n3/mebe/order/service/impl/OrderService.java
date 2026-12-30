@@ -41,6 +41,7 @@ import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.payment.dto.GatewayPayment;
 import com.n3.mebe.payment.service.IPaymentService;
 import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.inventory.service.IStockService;
 import com.n3.mebe.user.service.IUserService;
 import com.n3.mebe.voucher.service.IVoucherService;
 import com.n3.mebe.voucher.service.VoucherDiscount;
@@ -55,6 +56,7 @@ import java.util.Date;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.List;
 
 @Service
@@ -76,6 +78,8 @@ public class OrderService implements IOrderService {
     private final IUserService userService;
 
     private final IProductService productService;
+
+    private final IStockService stockService;
 
     private final IOrderPricingService pricingService;
 
@@ -135,12 +139,10 @@ public class OrderService implements IOrderService {
     }// </editor-fold>
 
     // <editor-fold default state="collapsed" desc="cancelOrderDetails">
-    private void cancelOrderDetails(List<OrderDetail> items) {
-        // Trả kho bằng UPDATE nguyên tử (cộng quantity, trừ totalSold, đặt "Còn hàng"),
-        // không đọc-sửa-ghi entity nên không đè lên đơn khác đang trừ kho cùng lúc
-        for (OrderDetail item : items) {
-            productService.releaseStock(item.getProduct().getProductId(), item.getQuantity());
-        }
+    private void cancelOrderDetails(Order order, List<OrderDetail> items) {
+        Map<Integer, Integer> quantities = new TreeMap<>();
+        items.forEach(item -> quantities.merge(item.getProduct().getProductId(), item.getQuantity(), Integer::sum));
+        stockService.returnSale(order.getWarehouseId(), quantities, order.getOrderCode());
     }// </editor-fold>
 
 
@@ -181,7 +183,8 @@ public class OrderService implements IOrderService {
         Integer buyerId = applyBuyer(order, request);
 
         PricedCart cart = pricingService.priceItems(quantities);
-        productService.reserveStock(quantities);
+        order.setOrderCode(newOrderCode());
+        order.setWarehouseId(stockService.sellOnline(quantities, order.getOrderCode()));
         VoucherDiscount voucher = request.getVoucherId() > 0
                 ? voucherService.applyForOrder(request.getVoucherId(), cart.subtotal(), buyerId)
                 : null;
@@ -198,7 +201,6 @@ public class OrderService implements IOrderService {
         order.setOrderType(paymentMethod);
         order.setVoucher(voucher != null ? voucher.voucher() : null);
         order.setTotalAmount(quote.total());
-        order.setOrderCode(newOrderCode());
         order.setShipAddress(request.getShipAddress());
         order.setNote(request.getNote());
         if (idempotency != null) {
@@ -335,7 +337,7 @@ public class OrderService implements IOrderService {
             List<OrderDetail> orderDetails = orderDetailsRepository.findByOrderOrderId(orderId);
 
 
-            cancelOrderDetails(orderDetails);
+            cancelOrderDetails(order, orderDetails);
             Date now = new Date();
             order.setUpdatedAt(now);
 

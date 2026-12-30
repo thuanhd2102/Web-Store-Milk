@@ -29,6 +29,8 @@ import AdminOrder from './pages/adminPage/orderPage/AdminOrder';
 import AdminProductAdd from './pages/adminPage/productPage/addProductPage/AdminProductAdd';
 import UpdateProduct from './pages/adminPage/productPage/updateProductPage/UpdateProduct'; import ViewProduct from './pages/adminPage/productPage/viewProductPage/ViewProduct';
 import AdminRole from './pages/adminPage/rolePage/AdminRole';
+import AdminInventory from './pages/adminPage/inventoryPage/AdminInventory';
+import AdminBranch from './pages/adminPage/branchPage/AdminBranch';
 import { AREAS } from './components/navbarAdmin/adminMenu';
 import AdminWishlist from './pages/adminPage/wishlistPage/AdminWishlist';
 ;
@@ -67,6 +69,8 @@ function App() {
           <Route path="/admin/user" element={<LayoutAdmin anyOf={AREAS.user} Component={AdminUser} />} />
           <Route path="/admin/order" element={<LayoutAdmin anyOf={AREAS.order} Component={AdminOrder} />} />
           <Route path="/admin/wishlist" element={<LayoutAdmin anyOf={AREAS.user} Component={AdminWishlist} />} />
+          <Route path="/admin/inventory" element={<LayoutAdmin anyOf={AREAS.inventory} Component={AdminInventory} />} />
+          <Route path="/admin/branch" element={<LayoutAdmin anyOf={AREAS.branch} Component={AdminBranch} />} />
           <Route path="/admin/role" element={<LayoutAdmin anyOf={AREAS.role} Component={AdminRole} />} />
 
           {/* <Route path="/admin/dashboard" element={<Layout Component={AdminDashboardPage} />} /> */}

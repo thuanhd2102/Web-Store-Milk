@@ -243,14 +243,9 @@ export default function UpdateProduct() {
 
                 <div className="form-row">
                     <div className="form-group">
-                        <label htmlFor="quantity">Số lượng:</label>
-                        <input
-                            type="number"
-                            id="quantity"
-                            value={formData.quantity}
-                            onChange={handleChange}
-                            min="0"
-                        />
+                        <label htmlFor="quantity">Số lượng bán online:</label>
+                        <input type="number" id="quantity" value={formData.quantity} readOnly />
+                        <small>Nhập, xuất hàng ở trang <Link to="/admin/inventory">Kho hàng</Link></small>
                     </div>
 
                     <div className="form-group">

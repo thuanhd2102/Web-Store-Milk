@@ -57,6 +57,7 @@ import static org.mockito.Mockito.when;
         "spring.jpa.show-sql=false"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@org.springframework.context.annotation.Import(InventoryTestSupport.Config.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class VNPayConfirmConcurrencyTest {
 
@@ -64,6 +65,7 @@ class VNPayConfirmConcurrencyTest {
     @Autowired private IOrderRepository orderRepository;
     @Autowired private IOrderDetailsRepository orderDetailsRepository;
     @Autowired private IPaymentRepository paymentRepository;
+    @Autowired private com.n3.mebe.inventory.service.IStockService stockService;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
@@ -76,10 +78,12 @@ class VNPayConfirmConcurrencyTest {
         paymentRepository.deleteAll();
         orderDetailsRepository.deleteAll();
         orderRepository.deleteAll();
+        InventoryTestSupport.reset(jdbc);
         productRepository.deleteAll();
+        InventoryTestSupport.onlineWarehouse(jdbc);
 
-        ProductService productService = new ProductService(productRepository, null, null, null, null, null);
-        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, null, null, productService,
+        ProductService productService = new ProductService(productRepository, null, null, null, null, null, stockService);
+        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, null, null, productService, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
                 new PaymentService(paymentRepository), productRepository, paymentRepository, null, null);
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
@@ -108,6 +112,7 @@ class VNPayConfirmConcurrencyTest {
         product.setQuantity(stock);
         product.setStatus(ProductStatus.IN_STOCK);
         int productId = productRepository.save(product).getProductId();
+        InventoryTestSupport.syncLevels(jdbc);
 
         PlaceOrderRequest request = new PlaceOrderRequest();
         request.setGuest(new OrderUserCreateRequest());

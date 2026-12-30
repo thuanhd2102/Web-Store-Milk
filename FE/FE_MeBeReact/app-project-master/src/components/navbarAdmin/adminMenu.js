@@ -6,6 +6,8 @@ export const AREAS = {
   user: ["user:read:all"],
   product: ["product:create", "product:update", "product:delete"],
   order: ["order:read:all"],
+  inventory: ["inventory:read"],
+  branch: ["branch:manage", "inventory:warehouse:manage"],
   role: ["iam:role:read", "iam:audit:read"],
 };
 
@@ -18,6 +20,8 @@ export const ADMIN_MENU = [
     children: [{ to: "/admin/product/add", label: "Thêm sản phẩm mới", anyOf: ["product:create"] }],
   },
   { to: "/admin/order", label: "Đơn hàng", icon: "fa-money-bill", anyOf: AREAS.order },
+  { to: "/admin/inventory", label: "Kho hàng", icon: "fa-warehouse", anyOf: AREAS.inventory },
+  { to: "/admin/branch", label: "Cửa hàng", icon: "fa-store", anyOf: AREAS.branch },
   { to: "/admin/role", label: "Phân quyền", icon: "fa-user-shield", anyOf: AREAS.role },
 ];
 

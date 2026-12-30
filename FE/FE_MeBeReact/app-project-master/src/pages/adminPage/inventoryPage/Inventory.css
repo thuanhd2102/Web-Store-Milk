@@ -1,0 +1,44 @@
+.inventory {
+  padding: 20px;
+}
+
+.inventory_toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.inventory_toolbar-end {
+  margin-left: auto;
+}
+
+.inventory_code {
+  color: #6c757d;
+  font-size: 13px;
+}
+
+.inventory_product {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.inventory_product img {
+  height: 40px;
+  object-fit: contain;
+  width: 40px;
+}
+
+.inventory_line {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.inventory_line-name {
+  flex: 1;
+  min-width: 0;
+}

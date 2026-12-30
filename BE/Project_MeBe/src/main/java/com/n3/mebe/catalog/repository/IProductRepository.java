@@ -76,6 +76,34 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
     int releaseStock(@Param("id") int productId, @Param("qty") int quantity,
                      @Param("status") ProductStatus inStock);
 
+    /** Cộng/trừ số bán được trên web, không đụng số đã bán. Trả về 0 nếu không đủ hàng. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.quantity = p.quantity + :delta, p.version = p.version + 1 "
+            + "WHERE p.productId = :id AND p.quantity + :delta >= 0")
+    int changeQuantity(@Param("id") int productId, @Param("delta") int delta);
+
+    /** Huỷ đơn mà hàng về kho khác kho online: chỉ giảm số đã bán. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.totalSold = p.totalSold - :qty, p.version = p.version + 1 WHERE p.productId = :id")
+    int reduceTotalSold(@Param("id") int productId, @Param("qty") int quantity);
+
+    long countByProductIdIn(Collection<Integer> productIds);
+
+    /** Có hàng trở lại: "Hết hàng" thành "Còn hàng". Sản phẩm ngừng bán giữ nguyên. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.status = :inStock, p.version = p.version + 1 "
+            + "WHERE p.productId IN :ids AND p.quantity > 0 AND p.status = :outOfStock")
+    int markStatusWhenRestocked(@Param("ids") Collection<Integer> productIds,
+                                @Param("outOfStock") ProductStatus outOfStock, @Param("inStock") ProductStatus inStock);
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.status = :outOfStock WHERE p.quantity <= 0 AND p.status = :inStock")
+    int markAllEmpty(@Param("inStock") ProductStatus inStock, @Param("outOfStock") ProductStatus outOfStock);
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Product p SET p.status = :inStock WHERE p.quantity > 0 AND p.status = :outOfStock")
+    int markAllRestocked(@Param("outOfStock") ProductStatus outOfStock, @Param("inStock") ProductStatus inStock);
+
     /** Đánh dấu "Hết hàng" cho các sản phẩm vừa bị trừ về 0. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Product p SET p.status = :status, p.version = p.version + 1 "

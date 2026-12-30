@@ -92,6 +92,10 @@ public class Order {
     @Column(name = "idempotency_fingerprint")
     String idempotencyFingerprint;
 
+    /** Kho đã xuất hàng cho đơn; huỷ đơn thì trả về kho này. */
+    @Column(name = "warehouse_id")
+    Integer warehouseId;
+
     @OneToMany(mappedBy = "order" , cascade = CascadeType.ALL)
     List<OrderDetail> orderDetails;
 }

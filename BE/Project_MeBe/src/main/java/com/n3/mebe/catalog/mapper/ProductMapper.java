@@ -50,22 +50,12 @@ public class ProductMapper {
         return products.stream().map(this::toResponse).toList();
     }
 
-    /**
-     * Maps editable fields from request. Does not set subCategory, images, timestamps, or id.
-     *
-     * @param includeStatus when false, status is left unchanged (needed before wishlist check in update).
-     */
-    public void applyRequestToProduct(ProductRequest request, Product product, boolean includeStatus) {
+    /** Các trường người dùng sửa được. Tồn, số đã bán, trạng thái, ảnh, danh mục do ProductService lo. */
+    public void applyRequestToProduct(ProductRequest request, Product product) {
         product.setSlug(request.getSlug());
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
         product.setSalePrice(request.getSalePrice());
-        product.setTotalSold(request.getTotalSold());
-        product.setQuantity(request.getQuantity());
-        product.setProductView(request.getProductView());
-        if (includeStatus) {
-            product.setStatus(request.getStatus());
-        }
     }
 }

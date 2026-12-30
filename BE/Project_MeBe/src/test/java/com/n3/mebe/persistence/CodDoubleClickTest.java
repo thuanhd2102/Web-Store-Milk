@@ -58,6 +58,7 @@ import static org.mockito.Mockito.when;
         "spring.jpa.show-sql=false"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@org.springframework.context.annotation.Import(InventoryTestSupport.Config.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CodDoubleClickTest {
 
@@ -65,6 +66,7 @@ class CodDoubleClickTest {
     @Autowired private IOrderRepository orderRepository;
     @Autowired private IOrderDetailsRepository orderDetailsRepository;
     @Autowired private IPaymentRepository paymentRepository;
+    @Autowired private com.n3.mebe.inventory.service.IStockService stockService;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
@@ -76,10 +78,12 @@ class CodDoubleClickTest {
         paymentRepository.deleteAll();
         orderDetailsRepository.deleteAll();
         orderRepository.deleteAll();
+        InventoryTestSupport.reset(jdbc);
         productRepository.deleteAll();
+        InventoryTestSupport.onlineWarehouse(jdbc);
 
-        ProductService productService = new ProductService(productRepository, null, null, null, null, null);
-        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, null, null, productService,
+        ProductService productService = new ProductService(productRepository, null, null, null, null, null, stockService);
+        OrderService real = new OrderService(orderRepository, orderDetailsRepository, null, null, null, productService, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
                 new PaymentService(paymentRepository), productRepository, paymentRepository, null, null);
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
@@ -135,6 +139,7 @@ class CodDoubleClickTest {
         PlaceOrderRequest request = request(productId);
         assertThatThrownBy(() -> checkout.place(request, "checkout-key-6")).isInstanceOf(AppException.class);
         jdbc.update("UPDATE product SET quantity = 5 WHERE product_id = ?", productId);
+        InventoryTestSupport.syncLevels(jdbc);
 
         assertThat(checkout.place(request, "checkout-key-6")).isNotNull();
         assertThat(orderRepository.count()).isEqualTo(1);
@@ -172,7 +177,9 @@ class CodDoubleClickTest {
         product.setSalePrice(BigDecimal.ZERO);
         product.setQuantity(stock);
         product.setStatus(ProductStatus.IN_STOCK);
-        return productRepository.save(product).getProductId();
+        int id = productRepository.save(product).getProductId();
+        InventoryTestSupport.syncLevels(jdbc);
+        return id;
     }
 
     private static PlaceOrderRequest request(int productId) {

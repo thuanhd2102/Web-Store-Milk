@@ -20,7 +20,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import com.n3.mebe.catalog.service.IProductService;
 import org.junit.jupiter.api.Tag;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -124,7 +123,7 @@ class ProjectMeBeApplicationTests {
     }
 
     @Autowired
-    private IProductService productService;
+    private com.n3.mebe.inventory.service.IStockService stockService;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -137,13 +136,13 @@ class ProjectMeBeApplicationTests {
         long version = ((Number) before.get("version")).longValue();
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
 
-        tx.executeWithoutResult(s -> productService.reserveStock(Map.of(id, 2)));
+        tx.executeWithoutResult(s -> stockService.sellOnline(Map.of(id, 2), "IT"));
         assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
                 .isEqualTo(quantity - 2);
         assertThat(jdbcTemplate.queryForObject("SELECT [version] FROM product WHERE product_id = ?", Long.class, id))
                 .isGreaterThan(version);
 
-        tx.executeWithoutResult(s -> productService.releaseStock(id, 2));
+        tx.executeWithoutResult(s -> stockService.returnSale(null, Map.of(id, 2), "IT"));
         assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, id))
                 .isEqualTo(quantity);
     }
@@ -269,6 +268,76 @@ class ProjectMeBeApplicationTests {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }
         assertThat(jdbcTemplate.queryForMap("SELECT email, password FROM [user] WHERE user_id = ?", admin)).isEqualTo(before);
+    }
+
+    @Autowired
+    private com.n3.mebe.branch.service.BranchService branchService;
+    @Autowired
+    private com.n3.mebe.inventory.service.WarehouseService warehouseService;
+    @Autowired
+    private com.n3.mebe.inventory.service.StockAdminService stockAdminService;
+    @Autowired
+    private com.n3.mebe.inventory.service.StockTransferService transferService;
+
+    /** V7 và toàn bộ câu SQL của kho trên SQL Server thật: tạo cửa hàng, chuyển hàng khi web đang bán, đổi kho online. */
+    @Test
+    void multiStoreInventory_onSqlServer_keepsBooksBalanced() throws Exception {
+        String unbalanced = "SELECT COUNT(*) FROM product p JOIN warehouse w ON w.is_online_source = 1 "
+                + "LEFT JOIN stock_level l ON l.product_id = p.product_id AND l.warehouse_id = w.warehouse_id "
+                + "WHERE p.quantity <> COALESCE(l.on_hand, 0)";
+        String wrongLedger = "SELECT COUNT(*) FROM stock_level l WHERE l.on_hand <> COALESCE((SELECT SUM(m.quantity) "
+                + "FROM stock_movement m WHERE m.warehouse_id = l.warehouse_id AND m.product_id = l.product_id), 0)";
+        assertThat(jdbcTemplate.queryForObject(unbalanced, Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(wrongLedger, Integer.class)).isZero();
+
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new com.n3.mebe.shared.security.AuthenticatedUser(1, "admin"), null,
+                org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("inventory:scope:all", "inventory:transfer"));
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+        int online = jdbcTemplate.queryForObject("SELECT warehouse_id FROM warehouse WHERE is_online_source = 1", Integer.class);
+        try {
+            var branch = branchService.create(new com.n3.mebe.branch.dto.BranchRequest("IT02", "Chi nhánh Quận 1", null, null, true, null));
+            int store = warehouseService.list().stream().filter(w -> Integer.valueOf(branch.branchId()).equals(w.branchId()))
+                    .findFirst().orElseThrow().warehouseId();
+            int productId = jdbcTemplate.queryForObject("SELECT TOP 1 product_id FROM stock_level WHERE on_hand >= 10 ORDER BY product_id DESC", Integer.class);
+            int before = jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, productId);
+
+            int transferId = transferService.create(new com.n3.mebe.inventory.dto.TransferRequest(online, store, null,
+                    List.of(new com.n3.mebe.inventory.dto.TransferRequest.Line(productId, 3)))).transferId();
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            ExecutorService pool = Executors.newFixedThreadPool(5);
+            try {
+                List<Future<?>> futures = new ArrayList<>();
+                for (int i = 0; i < 4; i++) {
+                    futures.add(pool.submit(() -> tx.executeWithoutResult(s -> stockService.sellOnline(Map.of(productId, 1), "IT"))));
+                }
+                futures.add(pool.submit(() -> {
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+                    return transferService.ship(transferId);
+                }));
+                for (Future<?> f : futures) f.get(60, TimeUnit.SECONDS);
+            } finally {
+                pool.shutdownNow();
+            }
+            transferService.receive(transferId, new com.n3.mebe.inventory.dto.ReceiveTransferRequest(
+                    List.of(new com.n3.mebe.inventory.dto.ReceiveTransferRequest.Line(productId, 3)), null));
+            assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, productId)).isEqualTo(before - 7);
+
+            stockAdminService.setMinStock(new com.n3.mebe.inventory.dto.MinStockRequest(store, productId, 5));
+            assertThat(stockAdminService.search(store, "", com.n3.mebe.inventory.dto.StockFilter.LOW, 0, 10).items()).hasSize(1);
+            assertThat(stockAdminService.search(store, "", com.n3.mebe.inventory.dto.StockFilter.OUT, 1, 5).items()).hasSize(5);
+            assertThat(stockAdminService.movements(store, null, 0, 10).items()).hasSize(1);
+            assertThat(transferService.search(com.n3.mebe.inventory.entity.StockTransferStatus.RECEIVED, 0, 10).items()).hasSize(1);
+
+            warehouseService.setOnlineSource(store);
+            assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM product WHERE product_id = ?", Integer.class, productId)).isEqualTo(3);
+            assertThat(jdbcTemplate.queryForObject(unbalanced, Integer.class)).isZero();
+        } finally {
+            warehouseService.setOnlineSource(online);
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+        assertThat(jdbcTemplate.queryForObject(unbalanced, Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject(wrongLedger, Integer.class)).isZero();
     }
 
     @Autowired
