@@ -1,5 +1,8 @@
 package com.n3.mebe.auth.service.impl;
 
+import java.time.Duration;
+import com.n3.mebe.auth.service.RefreshTokenService;
+import com.n3.mebe.auth.dto.LoginResponse;
 import com.n3.mebe.auth.security.JwtUtilHelper;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
@@ -26,6 +29,7 @@ class LoginServiceTest {
 
     @Mock IUserService users;
     @Mock JwtUtilHelper jwt;
+    @Mock RefreshTokenService refreshTokens;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final User user = new User();
@@ -33,8 +37,9 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LoginService(users, encoder, jwt);
+        service = new LoginService(users, encoder, jwt, refreshTokens);
         user.setUserId(7);
+        user.setUsername("an");
         user.setRole(UserRole.MEMBER);
         user.setStatus(UserStatus.ACTIVE);
         user.setPassword(encoder.encode("dung"));
@@ -44,8 +49,9 @@ class LoginServiceTest {
     @Test
     void rightPassword_returnsTokenAndRole() {
         when(jwt.generateToken("an", 7)).thenReturn("jwt");
-        assertThat(service.login("an", "dung").token()).isEqualTo("jwt");
-        assertThat(service.login("an", "dung").role()).isEqualTo("member");
+        when(refreshTokens.issue(7)).thenReturn(new RefreshTokenService.IssuedToken(7, "refresh", Duration.ofDays(30)));
+        assertThat(service.login("an", "dung").response()).isEqualTo(new LoginResponse("jwt", "member"));
+        assertThat(service.login("an", "dung").refreshToken()).isEqualTo("refresh");
     }
 
     @Test

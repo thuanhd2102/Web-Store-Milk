@@ -24,6 +24,7 @@ public class CorsConfig {
         config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true); // cookie refresh token
         config.setExposedHeaders(List.of(RequestIdFilter.HEADER)); // để FE hiện mã khi báo lỗi
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

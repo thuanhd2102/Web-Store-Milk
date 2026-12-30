@@ -1,5 +1,6 @@
 package com.n3.mebe.user.service.impl;
 
+import com.n3.mebe.user.event.PasswordChangedEvent;
 import org.springframework.data.domain.Sort;
 import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.dto.PageResponse;
@@ -140,6 +141,7 @@ public class UserService implements IUserService {
         user.setPoint(request.getPoint());
         if (hasText(request.getPassword())) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
+            eventPublisher.publishEvent(new PasswordChangedEvent(id));
         }
         boolean roleChanged = request.getRole() != null && request.getRole() != user.getRole();
         if (roleChanged) {
