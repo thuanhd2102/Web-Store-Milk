@@ -1,5 +1,8 @@
 package com.n3.mebe.voucher.service.impl;
 
+import org.mockito.ArgumentCaptor;
+import java.time.LocalDate;
+import com.n3.mebe.voucher.dto.request.VoucherRequest;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.entity.Voucher;
@@ -18,7 +21,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.Date;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +49,22 @@ class VoucherServiceTest {
     void setUp() {
         voucherService = new VoucherService(voucherRepository, voucherUsage, voucherMapper,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    /** Admin chọn 01/12 - 19/12: dùng được từ 0 giờ ngày 1 tới hết ngày 19, giờ Việt Nam. */
+    @Test
+    void validity_coversWholeVietnameseDays() {
+        VoucherRequest request = new VoucherRequest();
+        request.setCode("TET");
+        request.setStartDate(LocalDate.of(2026, 12, 1));
+        request.setEndDate(LocalDate.of(2026, 12, 19));
+
+        voucherService.createVoucher(request);
+
+        ArgumentCaptor<Voucher> saved = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).save(saved.capture());
+        assertThat(saved.getValue().getStartDate()).isEqualTo("2026-11-30T17:00:00Z");
+        assertThat(saved.getValue().getEndDate()).isEqualTo("2026-12-19T16:59:59Z");
     }
 
     @Test
@@ -80,7 +98,7 @@ class VoucherServiceTest {
     @Test
     void expired_isRejected() {
         Voucher v = voucher("Percentage", 10, null, null);
-        v.setEndDate(Date.from(NOW.minus(1, ChronoUnit.DAYS)));
+        v.setEndDate(NOW.minus(1, ChronoUnit.DAYS));
         givenVoucher(v);
 
         assertError(() -> voucherService.quoteDiscount(VOUCHER_ID, money("100000"), null), ErrorCode.VOUCHER_EXPIRED);
@@ -89,7 +107,7 @@ class VoucherServiceTest {
     @Test
     void notStartedYet_isRejected() {
         Voucher v = voucher("Percentage", 10, null, null);
-        v.setStartDate(Date.from(NOW.plus(1, ChronoUnit.DAYS)));
+        v.setStartDate(NOW.plus(1, ChronoUnit.DAYS));
         givenVoucher(v);
 
         assertError(() -> voucherService.quoteDiscount(VOUCHER_ID, money("100000"), null), ErrorCode.VOUCHER_EXPIRED);
@@ -180,8 +198,8 @@ class VoucherServiceTest {
         v.setActive(true);
         v.setMinimumApply(minimumApply == null ? null : money(minimumApply));
         v.setMaxDiscount(maxDiscount == null ? null : money(maxDiscount));
-        v.setStartDate(Date.from(NOW.minus(1, ChronoUnit.DAYS)));
-        v.setEndDate(Date.from(NOW.plus(1, ChronoUnit.DAYS)));
+        v.setStartDate(NOW.minus(1, ChronoUnit.DAYS));
+        v.setEndDate(NOW.plus(1, ChronoUnit.DAYS));
         return v;
     }
 

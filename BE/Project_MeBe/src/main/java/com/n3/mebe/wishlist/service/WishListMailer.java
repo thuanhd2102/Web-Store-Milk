@@ -1,11 +1,13 @@
 package com.n3.mebe.wishlist.service;
 
 import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.shared.config.ClockConfig;
 import com.n3.mebe.notification.service.IMailService;
 import com.n3.mebe.wishlist.entity.WishList;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -13,11 +15,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class WishListMailer {
 
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ClockConfig.BUSINESS_ZONE);
+
     private final IMailService mailService;
 
     public void queueRegistered(WishList wishList) {
         Map<String, Object> props = commonProps(wishList);
-        props.put("estimatedDate", wishList.getEstimatedDate());
+        props.put("estimatedDate", DATE.format(wishList.getEstimatedDate()));
         mailService.enqueue(new MailMessage(wishList.getUser().getEmail(), "XÁC NHẬN ĐÃ ĐĂNG KÝ NHẬN THÔNG TIN",
                 "wishList", props));
     }

@@ -14,7 +14,7 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.FieldDefaults;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -75,10 +75,10 @@ public class Order {
     String note;
 
     @Column(name = "created_at")
-    Date createdAt;
+    Instant createdAt;
 
     @Column(name = "updated_at")
-    Date updatedAt;
+    Instant updatedAt;
 
     // Optimistic locking: 2 người cùng đổi trạng thái 1 đơn -> 1 bên nhận 409
     @Version

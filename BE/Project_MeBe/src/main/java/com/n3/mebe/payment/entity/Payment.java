@@ -9,7 +9,7 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.Set;
 
 @Entity
@@ -47,10 +47,10 @@ public class Payment {
     private String gatewayTxnRef;
 
     @Column(name = "created_at")
-    private Date createAt;
+    private Instant createAt;
 
     @Column(name = "updated_at")
-    private Date updateAt;
+    private Instant updateAt;
 
 
 }

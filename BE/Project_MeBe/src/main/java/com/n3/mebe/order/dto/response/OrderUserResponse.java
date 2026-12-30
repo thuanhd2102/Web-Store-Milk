@@ -7,7 +7,8 @@ import lombok.AccessLevel;
 import lombok.Data;
 import lombok.experimental.FieldDefaults;
 
-import java.util.Date;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -21,12 +22,12 @@ public class OrderUserResponse {
     String username;
     String email;
     UserRole role;
-    Date birthOfDate;
+    LocalDate birthOfDate;
     String phoneNumber;
     int point;
-    Date createAt;
-    Date updateAt;
-    Date deleteAt;
+    Instant createAt;
+    Instant updateAt;
+    Instant deleteAt;
 
     List<UserAddressResponse> listAddress;
 }

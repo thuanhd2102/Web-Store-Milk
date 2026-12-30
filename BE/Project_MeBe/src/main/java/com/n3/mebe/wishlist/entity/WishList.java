@@ -9,7 +9,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.Instant;
 
 
 @Entity
@@ -41,12 +41,12 @@ public class WishList {
     private BigDecimal totalAmount;
 
     @Column(name = "estimated_date")
-    private Date estimatedDate;
+    private Instant estimatedDate;
 
     @Column(name = "created_at")
-    private Date createdAt;
+    private Instant createdAt;
 
     @Column(name = "updated_at")
-    private Date updatedAt;
+    private Instant updatedAt;
 
 }

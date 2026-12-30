@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Date;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -95,7 +95,7 @@ public class OrderService implements IOrderService {
         restock(order);
         paymentService.setStatus(order.getOrderId(), PaymentStatus.CANCELLED);
         order.setStatus(closed);
-        order.setUpdatedAt(new Date());
+        order.setUpdatedAt(Instant.now());
         orderRepository.save(order);
     }
 
@@ -159,7 +159,7 @@ public class OrderService implements IOrderService {
             order.setIdempotencyKey(idempotency.key());
             order.setIdempotencyFingerprint(idempotency.fingerprint());
         }
-        Date now = new Date();
+        Instant now = Instant.now();
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
         orderRepository.save(order);
@@ -221,7 +221,7 @@ public class OrderService implements IOrderService {
         }
         order.setShipAddress(request.getShipAddress());
         order.setNote(request.getNote());
-        order.setUpdatedAt(new Date());
+        order.setUpdatedAt(Instant.now());
         Order saved = orderRepository.save(order);
         return orderMapper.toResponse(saved);
     }// </editor-fold>
@@ -278,7 +278,7 @@ public class OrderService implements IOrderService {
                     paymentService.setStatus(order.getOrderId(), PaymentStatus.PAID);
                 }
                 order.setStatus(next);
-                order.setUpdatedAt(new Date());
+                order.setUpdatedAt(Instant.now());
                 orderRepository.save(order);
             }
         }

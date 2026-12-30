@@ -1,5 +1,9 @@
 package com.n3.mebe.persistence;
 
+import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
+import java.time.LocalDate;
+import java.time.Instant;
 import com.n3.mebe.catalog.entity.Category;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
@@ -197,6 +201,25 @@ class RepositoryQueryTest {
         assertThat(raw).isEqualTo("Đã hủy");
         assertThat(reloaded.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(userRepository.findById(user.getUserId()).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    /** Instant ghi xuống DB theo giờ của JVM, như java.util.Date trước đây, để không lệch với dữ liệu cũ. */
+    @Test
+    void instant_isStoredInJvmTimeZone_andBirthDateHasNoTime() {
+        Instant time = Instant.parse("2026-03-05T20:30:00Z");
+        User user = persistUser("time");
+        user.setCreateAt(time);
+        user.setBirthOfDate(LocalDate.of(2000, 2, 29));
+        em.flush();
+        em.clear();
+
+        Object raw = em.getEntityManager().createNativeQuery(
+                "SELECT CAST(created_at AS VARCHAR(16)) FROM [user] WHERE user_id = " + user.getUserId()).getSingleResult();
+        User reloaded = userRepository.findById(user.getUserId()).orElseThrow();
+
+        assertThat(raw).isEqualTo(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(time));
+        assertThat(reloaded.getCreateAt()).isEqualTo(time);
+        assertThat(reloaded.getBirthOfDate()).isEqualTo("2000-02-29");
     }
 
     private void startCounting() {

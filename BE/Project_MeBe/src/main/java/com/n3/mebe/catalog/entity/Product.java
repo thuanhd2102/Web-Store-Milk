@@ -7,7 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.Set;
 
 @Entity
@@ -56,10 +56,10 @@ public class Product {
     private int productView;
 
     @Column(name = "created_at")
-    private Date createAt;
+    private Instant createAt;
 
     @Column(name = "updated_at")
-    private Date updateAt;
+    private Instant updateAt;
 
     // Optimistic locking: admin sửa sản phẩm cùng lúc với đơn hàng trừ kho -> 1 bên nhận 409
     @Version

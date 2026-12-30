@@ -16,7 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -74,7 +74,7 @@ public class UserAccountService implements IUserAccountService {
         }
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setAvatar(DEFAULT_AVATAR);
-        Date now = new Date();
+        Instant now = Instant.now();
         user.setCreateAt(now);
         user.setUpdateAt(now);
         userRepository.save(user);

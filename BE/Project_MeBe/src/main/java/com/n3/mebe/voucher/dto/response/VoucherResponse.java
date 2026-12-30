@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 
 import lombok.Data;
 
-import java.util.Date;
+import java.time.Instant;
 @Data
 public class VoucherResponse {
 
@@ -20,9 +20,9 @@ public class VoucherResponse {
     private BigDecimal maxDiscount;
     private boolean isActive;
     private boolean isPublic;
-    private Date startDate;
-    private Date endDate;
-    private Date createAt;
-    private Date updateAt;
+    private Instant startDate;
+    private Instant endDate;
+    private Instant createAt;
+    private Instant updateAt;
 
 }

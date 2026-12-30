@@ -7,7 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.Set;
 
 @Entity
@@ -54,15 +54,15 @@ public class Voucher {
     private boolean isPublic;
 
     @Column(name = "date_start")
-    private Date startDate;
+    private Instant startDate;
 
     @Column(name = "date_end")
-    private Date endDate;
+    private Instant endDate;
 
     @Column(name = "create_at")
-    private Date createAt;
+    private Instant createAt;
 
     @Column(name = "update_at")
-    private Date updateAt;
+    private Instant updateAt;
 
 }

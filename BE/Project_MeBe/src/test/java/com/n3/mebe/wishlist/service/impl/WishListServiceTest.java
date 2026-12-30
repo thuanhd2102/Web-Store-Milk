@@ -11,7 +11,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +37,7 @@ class WishListServiceTest {
         service.updateWishListStatus();
 
         assertThat(waiting.getStatus()).isEqualTo(WishListStatus.WAITING);
-        assertThat(waiting.getEstimatedDate()).isAfter(new Date());
+        assertThat(waiting.getEstimatedDate()).isAfter(Instant.now());
         verify(mail, never()).queueBackInStock(any());
     }
 

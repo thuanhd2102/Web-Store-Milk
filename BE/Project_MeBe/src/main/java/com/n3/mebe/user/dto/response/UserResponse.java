@@ -7,7 +7,8 @@ import com.n3.mebe.user.entity.UserStatus;
 import jakarta.persistence.Column;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 
@@ -22,14 +23,14 @@ public class UserResponse {
     private String username;
     private String email;
     private UserRole role;
-    private Date birthOfDate;
+    private LocalDate birthOfDate;
     private String phoneNumber;
     private int point;
     private UserStatus status;
 
-    private Date createAt;
-    private Date updateAt;
-    private Date deleteAt;
+    private Instant createAt;
+    private Instant updateAt;
+    private Instant deleteAt;
     private List<UserAddressResponse> listAddress;
 
 }
