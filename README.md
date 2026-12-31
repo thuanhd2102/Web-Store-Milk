@@ -66,7 +66,13 @@ Tắt database: thay `up -d --wait` bằng `stop` trong lệnh ở bước 1.
 cd backend
 ./mvnw test                                  # unit test
 ./mvnw test "-DexcludedTestGroups=none"      # thêm test với SQL Server thật, cần Docker
+
+cd frontend
+npm run lint
+npm test -- --watchAll=false
 ```
+
+GitHub chạy lại các bước này khi push: `.github/workflows/`.
 
 ## Đọc tiếp
 

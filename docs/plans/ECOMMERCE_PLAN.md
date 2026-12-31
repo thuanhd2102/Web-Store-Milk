@@ -92,7 +92,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 - [x] **order-no-entity**: `Order` và `OrderDetail` chỉ giữ id của khách, voucher, sản phẩm; không trỏ entity module khác.
 - [x] **module-api**: mỗi module có một gói `api` công khai, module khác chỉ gọi vào đó (mục 5).
 - [x] **durable-events**: event giữa các module ghi vào DB cùng transaction, lỗi thì tự chạy lại.
-- [ ] **ci-fe**: CI build và test FE cho mỗi lần push.
+- [x] **ci-fe**: CI build và test FE cho mỗi lần push.
 
 *Xong khi:* đổi tên sản phẩm mà đơn cũ giữ nguyên; tắt app giữa lúc xử lý event, bật lại vẫn chạy tiếp; test cũ vẫn xanh.
 
