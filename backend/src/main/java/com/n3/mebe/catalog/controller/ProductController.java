@@ -12,7 +12,7 @@ import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.validation.JsonPart;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.service.IProductService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

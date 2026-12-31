@@ -20,7 +20,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 /**
  * Ranh giới giữa các module. Test đỏ nghĩa là vừa có module dùng module nó không được dùng.
  *
- * <p>Module dưới cần báo cho module trên thì phát event (vd. ProductCreatedEvent) hoặc khai báo interface để
+ * <p>Module dưới cần báo cho module trên thì phát event (vd. ProductCreatedEvent) hoặc khai báo interface trong gói api để
  * module trên cài đặt (vd. VoucherUsage). Thêm module mới thì thêm một dòng vào {@link #ALLOWED}.
  */
 @AnalyzeClasses(packages = "com.n3.mebe", importOptions = ImportOption.DoNotIncludeTests.class)
@@ -44,11 +44,15 @@ class ArchitectureTest {
             Map.entry("auth", Set.of("shared", "notification", "user", "order")));
 
     /**
-     * Repository là chuyện riêng của module. Ngoại lệ: kho cập nhật product.quantity bằng câu UPDATE có điều kiện
-     * nên cần thẳng bảng product; iam đọc trạng thái user ở mỗi request.
+     * Những chỗ còn đi thẳng vào bên trong module khác. Chỉ được bớt đi, không thêm:
+     * catalog, wishlist gỡ ở mục catalog-no-entity; inventory gỡ ở stock-owner và inventory-no-entity.
      */
-    private static final Set<String> SHARED_REPOSITORIES = Set.of(
-            "inventory -> catalog", "inventory -> branch", "iam -> user");
+    private static final Map<String, Set<String>> NOT_YET_THROUGH_API = Map.of(
+            "catalog -> user", Set.of("User", "IUserService"),
+            "wishlist -> user", Set.of("User", "IUserService"),
+            "wishlist -> catalog", Set.of("Product", "IProductService", "ProductMapper", "ProductResponse"),
+            "inventory -> catalog", Set.of("Product", "IProductRepository"),
+            "inventory -> branch", Set.of("Branch", "IBranchRepository"));
 
     @ArchTest
     static final ArchRule modulesOnlyUseAllowedModules = classes().should(dependOnOtherModules(
@@ -58,14 +62,31 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule noCycles = slices().matching(BASE + "(*)..").should().beFreeOfCycles();
 
+    /** Cửa chính của module là gói api. Bên trong (service, entity, repository...) đổi thế nào module khác không cần biết. */
     @ArchTest
-    static final ArchRule repositoriesStayInsideTheirModule = classes().should(dependOnOtherModules(
-            "không dùng repository của module khác", (from, to) -> !to.getPackageName().contains(".repository")
-                    || SHARED_REPOSITORIES.contains(from + " -> " + module(to))));
+    static final ArchRule modulesTalkThroughApi = classes().should(dependOnOtherModules(
+            "chỉ gọi vào gói api của module khác", (from, to) -> module(to).equals("shared")
+                    || to.getPackageName().equals(BASE + module(to) + ".api")
+                    || NOT_YET_THROUGH_API.getOrDefault(from + " -> " + module(to), Set.of()).contains(to.getSimpleName())));
+
+    /** api mà lộ entity ra thì cửa chính cũng như không. */
+    @ArchTest
+    static final ArchRule apiDoesNotExposeInternals = noClasses().that().resideInAPackage(BASE + "*.api")
+            .should().dependOnClassesThat(com.tngtech.archunit.base.DescribedPredicate.describe("nằm bên trong một module",
+                    (JavaClass c) -> !module(c).isEmpty() && !module(c).equals("shared") && !c.getPackageName().endsWith(".api")));
+
+    /**
+     * Entity chỉ giữ id của dữ liệu thuộc module khác, không trỏ thẳng vào entity của nó: tách module ra service riêng
+     * thì liên kết đó không còn. Danh sách dưới là phần chưa làm, chỉ được bớt đi (catalog-no-entity, inventory-no-entity).
+     */
+    private static final Set<String> ENTITIES_STILL_LINKED = Set.of("Review", "WishList", "StockTransferLine", "Warehouse");
 
     @ArchTest
-    static final ArchRule implementationsStayInsideTheirModule = classes().should(dependOnOtherModules(
-            "không dùng class trong gói impl của module khác", (from, to) -> !to.getPackageName().endsWith(".impl")));
+    static final ArchRule entitiesKeepOnlyIdsOfOtherModules = classes().that().areAnnotatedWith(jakarta.persistence.Entity.class)
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("chưa có trong danh sách chờ",
+                    (JavaClass c) -> !ENTITIES_STILL_LINKED.contains(c.getSimpleName())))
+            .should(dependOnOtherModules("chỉ giữ id của module khác",
+                    (from, to) -> !to.isAnnotatedWith(jakarta.persistence.Entity.class)));
 
     @ArchTest
     static final ArchRule controllersDoNotTouchRepositories = noClasses().that().resideInAPackage("..controller..")

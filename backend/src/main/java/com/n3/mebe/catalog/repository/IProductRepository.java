@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import java.math.BigDecimal;
 
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

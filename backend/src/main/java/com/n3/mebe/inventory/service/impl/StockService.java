@@ -1,10 +1,10 @@
 package com.n3.mebe.inventory.service.impl;
 
-import com.n3.mebe.catalog.entity.ProductStatus;
-import com.n3.mebe.catalog.event.ProductCreatedEvent;
+import com.n3.mebe.catalog.api.ProductStatus;
+import com.n3.mebe.catalog.api.ProductCreatedEvent;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.inventory.entity.StockMovementType;
-import com.n3.mebe.inventory.service.IStockService;
+import com.n3.mebe.inventory.api.StockApi;
 import com.n3.mebe.inventory.service.StockLedger;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
@@ -19,7 +19,7 @@ import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
-public class StockService implements IStockService {
+public class StockService implements StockApi {
 
     private final StockLedger ledger;
     private final IProductRepository productRepository;

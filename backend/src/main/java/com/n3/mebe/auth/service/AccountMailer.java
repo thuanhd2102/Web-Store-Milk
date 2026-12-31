@@ -1,8 +1,8 @@
 package com.n3.mebe.auth.service;
 
-import com.n3.mebe.notification.dto.MailMessage;
-import com.n3.mebe.notification.service.IMailService;
-import com.n3.mebe.user.entity.User;
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.notification.api.MailMessage;
+import com.n3.mebe.notification.api.MailApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -13,19 +13,19 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AccountMailer {
 
-    private final IMailService mailService;
+    private final MailApi mailService;
 
-    public void queueWelcome(User user) {
-        mailService.enqueue(new MailMessage(user.getEmail(), "CHÚC MỪNG BẠN ĐÃ TẠO TÀI KHOẢN THÀNH CÔNG",
-                "createUserSuccess", Map.of("firstName", text(user.getFirstName()), "lastName", text(user.getLastName()))));
+    public void queueWelcome(UserInfo user) {
+        mailService.enqueue(new MailMessage(user.email(), "CHÚC MỪNG BẠN ĐÃ TẠO TÀI KHOẢN THÀNH CÔNG",
+                "createUserSuccess", Map.of("firstName", text(user.firstName()), "lastName", text(user.lastName()))));
     }
 
     // Hai mail dưới chứa bí mật và khách đang chờ: gửi thẳng, không lưu vào hộp thư đi
 
-    public void sendTemporaryPassword(User user, String password) {
-        mailService.send(new MailMessage(user.getEmail(), "XÁC NHẬN TẠO MỚI THÔNG TIN NGƯỜI DÙNG", "client",
-                Map.of("firstName", text(user.getFirstName()), "lastName", text(user.getLastName()),
-                        "username", text(user.getUsername()), "password", password)));
+    public void sendTemporaryPassword(UserInfo user, String password) {
+        mailService.send(new MailMessage(user.email(), "XÁC NHẬN TẠO MỚI THÔNG TIN NGƯỜI DÙNG", "client",
+                Map.of("firstName", text(user.firstName()), "lastName", text(user.lastName()),
+                        "username", text(user.username()), "password", password)));
     }
 
     public void sendOtp(String email, String otp) {

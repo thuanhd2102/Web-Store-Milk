@@ -31,7 +31,7 @@ Web bán sữa và đồ mẹ & bé: cửa hàng cho khách, trang quản trị,
 | Danh sách chờ hàng | `wishlist` | `wishlist`, `admin/wishlist` |
 | Mail | `notification` | — |
 
-- **Trong mỗi module backend:** `controller` nhận request → `service` xử lý → `repository` đọc ghi DB. `entity` là bảng, `dto` là dữ liệu vào ra. Module nào được gọi module nào: xem `ArchitectureTest`.
+- **Trong mỗi module backend:** `controller` nhận request → `service` xử lý → `repository` đọc ghi DB. `entity` là bảng, `dto` là dữ liệu vào ra. `api` là cửa chính: module khác chỉ được gọi vào đây, sai là `ArchitectureTest` đỏ.
 - **Frontend có 3 tầng:** `app` (đường dẫn, layout) → `features` (nghiệp vụ) → `shared` (gọi API, component dùng chung). Tầng sau không được import tầng trước, ESLint sẽ cảnh báo.
 - **Đổi database:** thêm file mới vào `backend/src/main/resources/db/migration/`, không sửa file cũ.
 
@@ -66,10 +66,17 @@ Tắt database: thay `up -d --wait` bằng `stop` trong lệnh ở bước 1.
 cd backend
 ./mvnw test                                  # unit test
 ./mvnw test "-DexcludedTestGroups=none"      # thêm test với SQL Server thật, cần Docker
+
+cd frontend
+npm run lint
+npm test -- --watchAll=false
 ```
+
+GitHub chạy lại các bước này khi push: `.github/workflows/`.
 
 ## Đọc tiếp
 
 - [Học Spring bằng dự án này](docs/guides/LEARN_SPRING.md)
+- [Database: sơ đồ và quy tắc](docs/guides/DATABASE.md)
 - [Phân quyền](docs/guides/IAM.md)
 - [Kế hoạch e-commerce](docs/plans/ECOMMERCE_PLAN.md)

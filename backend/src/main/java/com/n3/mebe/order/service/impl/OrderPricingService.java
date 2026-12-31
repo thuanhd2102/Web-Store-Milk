@@ -1,15 +1,15 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
-import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.voucher.api.VoucherApi;
+import com.n3.mebe.catalog.api.ProductApi;
+import com.n3.mebe.catalog.api.ProductInfo;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherDiscount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -25,9 +25,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderPricingService implements IOrderPricingService {
 
-    private final IProductService productService;
+    private final ProductApi productApi;
 
-    private final IVoucherService voucherService;
+    private final VoucherApi voucherApi;
 
     @Override
     public Map<Integer, Integer> normalizeItems(List<OrderItemRequest> items) {
@@ -47,20 +47,20 @@ public class OrderPricingService implements IOrderPricingService {
 
     @Override
     public PricedCart priceItems(Map<Integer, Integer> quantityByProductId) {
-        Map<Integer, Product> products = productService.getProductsByIds(quantityByProductId.keySet()).stream()
-                .collect(Collectors.toMap(Product::getProductId, Function.identity()));
+        Map<Integer, ProductInfo> products = productApi.findProducts(quantityByProductId.keySet()).stream()
+                .collect(Collectors.toMap(ProductInfo::productId, Function.identity()));
 
         List<PricedLine> lines = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (Map.Entry<Integer, Integer> entry : quantityByProductId.entrySet()) {
-            Product product = products.get(entry.getKey());
+            ProductInfo product = products.get(entry.getKey());
             if (product == null) {
                 throw new AppException(ErrorCode.PRODUCT_NO_EXIST);
             }
-            if (product.getStatus() == ProductStatus.DISCONTINUED) {
+            if (product.status() == ProductStatus.DISCONTINUED) {
                 throw new AppException(ErrorCode.PRODUCT_NOT_FOR_SALE);
             }
-            BigDecimal price = product.getPrice();
+            BigDecimal price = product.price();
             if (price == null || price.signum() < 0) {
                 throw new AppException(ErrorCode.PRODUCT_NOT_FOR_SALE);
             }
@@ -77,12 +77,12 @@ public class OrderPricingService implements IOrderPricingService {
         PricedCart cart = priceItems(normalizeItems(request.getItem()));
         // Kiểm tra sơ bộ (không khoá): việc trừ kho thật sự vẫn do reserveStock lúc tạo đơn quyết định
         for (PricedLine line : cart.lines()) {
-            if (line.product().getQuantity() < line.quantity()) {
+            if (line.product().quantity() < line.quantity()) {
                 throw new AppException(ErrorCode.PRODUCT_QUANTITY_END);
             }
         }
         VoucherDiscount voucher = request.getVoucherId() > 0
-                ? voucherService.quoteDiscount(request.getVoucherId(), cart.subtotal(), userId)
+                ? voucherApi.quoteDiscount(request.getVoucherId(), cart.subtotal(), userId)
                 : null;
         return toQuote(cart, voucher);
     }
@@ -93,8 +93,8 @@ public class OrderPricingService implements IOrderPricingService {
     }
 
     /** Giống FE: dùng giá sale nếu > 0, không thì giá gốc. */
-    static BigDecimal effectiveUnitPrice(Product product) {
-        BigDecimal sale = product.getSalePrice();
-        return sale != null && sale.signum() > 0 ? sale : product.getPrice();
+    static BigDecimal effectiveUnitPrice(ProductInfo product) {
+        BigDecimal sale = product.salePrice();
+        return sale != null && sale.signum() > 0 ? sale : product.price();
     }
 }

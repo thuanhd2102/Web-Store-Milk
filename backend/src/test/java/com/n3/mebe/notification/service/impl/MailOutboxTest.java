@@ -1,6 +1,6 @@
 package com.n3.mebe.notification.service.impl;
 
-import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.notification.api.MailMessage;
 import com.n3.mebe.notification.entity.OutboxMail;
 import com.n3.mebe.notification.entity.OutboxStatus;
 import com.n3.mebe.notification.repository.IOutboxMailRepository;

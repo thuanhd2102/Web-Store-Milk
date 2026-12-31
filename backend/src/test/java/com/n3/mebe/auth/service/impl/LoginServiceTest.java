@@ -1,15 +1,16 @@
 package com.n3.mebe.auth.service.impl;
 
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
+import com.n3.mebe.user.api.LoginAccount;
 import java.time.Duration;
 import com.n3.mebe.auth.service.RefreshTokenService;
 import com.n3.mebe.auth.dto.LoginResponse;
 import com.n3.mebe.auth.security.JwtUtilHelper;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
-import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,23 +28,22 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class LoginServiceTest {
 
-    @Mock IUserService users;
+    @Mock UserApi users;
     @Mock JwtUtilHelper jwt;
     @Mock RefreshTokenService refreshTokens;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final User user = new User();
     private LoginService service;
 
     @BeforeEach
     void setUp() {
         service = new LoginService(users, encoder, jwt, refreshTokens);
-        user.setUserId(7);
-        user.setUsername("an");
-        user.setRole(UserRole.MEMBER);
-        user.setStatus(UserStatus.ACTIVE);
-        user.setPassword(encoder.encode("dung"));
-        lenient().when(users.findByUsername("an")).thenReturn(Optional.of(user));
+        givenUser(UserStatus.ACTIVE);
+    }
+
+    private void givenUser(UserStatus status) {
+        UserInfo user = new UserInfo(7, "an", "an@mail.com", "A", "N", null, UserRole.MEMBER, status);
+        lenient().when(users.findLoginAccount("an")).thenReturn(Optional.of(new LoginAccount(user, encoder.encode("dung"))));
     }
 
     @Test
@@ -62,7 +62,7 @@ class LoginServiceTest {
 
     @Test
     void bannedUser_isRefusedEvenWithRightPassword() {
-        user.setStatus(UserStatus.BANNED);
+        givenUser(UserStatus.BANNED);
         assertError("an", "dung", ErrorCode.BAN_ACCOUNT);
     }
 

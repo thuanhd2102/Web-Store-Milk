@@ -1,13 +1,13 @@
 package com.n3.mebe.order.service.impl;
 
+import com.n3.mebe.payment.api.VNPayGateway;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderService;
-import com.n3.mebe.payment.dto.GatewayPayment;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.service.IPaymentService;
-import com.n3.mebe.payment.service.VNPayService;
+import com.n3.mebe.payment.api.GatewayPayment;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.shared.exception.AppException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,14 +44,14 @@ public class VNPayCheckoutService {
     public record Result(Status status, String message) {
     }
 
-    private final VNPayService vnPayService;
+    private final VNPayGateway vnPayGateway;
 
     private final IOrderService orderService;
 
-    private final IPaymentService paymentService;
+    private final PaymentApi paymentService;
 
     public Result confirm(Map<String, String> params) {
-        VNPayCallback callback = vnPayService.verify(params).orElse(null);
+        VNPayCallback callback = vnPayGateway.verify(params).orElse(null);
         if (callback == null) {
             log.warn("VNPay: chữ ký không hợp lệ, bỏ qua");
             return new Result(Status.INVALID_SIGNATURE, "Invalid payment signature");
@@ -60,7 +60,7 @@ public class VNPayCheckoutService {
         if (paymentService.isRecorded(txnRef)) {
             return new Result(Status.ALREADY_CONFIRMED, null);
         }
-        PendingPayment<PlaceOrderRequest> pending = vnPayService.findPending(txnRef, PlaceOrderRequest.class).orElse(null);
+        PendingPayment<PlaceOrderRequest> pending = vnPayGateway.findPending(txnRef, PlaceOrderRequest.class).orElse(null);
         if (pending == null) {
             if (callback.paid()) {
                 logRefund(callback, "không còn đơn chờ thanh toán");
@@ -95,12 +95,12 @@ public class VNPayCheckoutService {
             if (e instanceof AppException app) {
                 String reason = app.getErrorCode().getMessage();
                 logRefund(callback, app.getErrorCode().name());
-                vnPayService.markFailed(txnRef, pending, reason);
+                vnPayGateway.markFailed(txnRef, pending, reason);
                 return new Result(Status.REFUND_REQUIRED, reason);
             }
             throw e; // Lỗi tạm thời (DB...): giữ đơn chờ để VNPay gọi lại IPN
         }
-        vnPayService.removePending(txnRef);
+        vnPayGateway.removePending(txnRef);
         return new Result(Status.CONFIRMED, null);
     }
 

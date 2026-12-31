@@ -1,8 +1,8 @@
 package com.n3.mebe.auth.listener;
 
 import com.n3.mebe.auth.service.RefreshTokenService;
-import com.n3.mebe.user.event.PasswordChangedEvent;
-import com.n3.mebe.user.event.UserAccessChangedEvent;
+import com.n3.mebe.user.api.PasswordChangedEvent;
+import com.n3.mebe.user.api.UserAccessChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

@@ -1,12 +1,13 @@
 package com.n3.mebe.payment.service;
 
+import com.n3.mebe.payment.api.VNPayGateway;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.payment.config.VNPayProperties;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.dto.response.PaymentResponse;
-import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
+import com.n3.mebe.payment.api.PaymentResponse;
+import com.n3.mebe.payment.api.PaymentMethod;
 import com.n3.mebe.payment.util.VNPayUtils;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ import java.util.stream.Collectors;
 /** Giao tiếp với VNPay: tạo link thanh toán, kiểm tra chữ ký dữ liệu trả về, giữ đơn đang chờ thanh toán. */
 @Service
 @RequiredArgsConstructor
-public class VNPayService {
+public class VNPayService implements VNPayGateway {
 
     private static final String PENDING_KEY = "vnpay:pending:";
     private static final String LINK_KEY = "vnpay:link:";
@@ -51,7 +52,7 @@ public class VNPayService {
 
     private final ObjectMapper objectMapper;
 
-    /** Link đã tạo với cùng khoá, còn hạn. Cùng khoá mà nội dung đơn khác: IDEMPOTENCY_KEY_REUSED. */
+    @Override
     public Optional<PaymentResponse> findPaymentUrl(IdempotencyToken token) {
         String json = redisTemplate.opsForValue().get(LINK_KEY + token.key());
         if (json == null) {
@@ -66,11 +67,7 @@ public class VNPayService {
         }
     }
 
-    /**
-     * @param order       đơn khách đang đặt, giữ nguyên vẹn để tạo đơn sau khi trả tiền; module này không đọc nội dung
-     * @param totalAmount do server tính (IOrderPricingService), không lấy từ client
-     * @param idempotency null nếu client không gửi khoá
-     */
+    @Override
     public PaymentResponse createPaymentUrl(Object order, BigDecimal totalAmount,
                                             IdempotencyToken idempotency) throws JacksonException {
         ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
@@ -111,10 +108,7 @@ public class VNPayService {
         return response;
     }
 
-    /**
-     * Kiểm tra chữ ký rồi mới đọc nội dung. Rỗng nếu chữ ký sai/thiếu, sai mã website hoặc thiếu dữ liệu:
-     * khi đó KHÔNG được tin bất kỳ tham số nào trong request.
-     */
+    @Override
     public Optional<VNPayCallback> verify(Map<String, String> requestParams) {
         String received = requestParams.get("vnp_SecureHash");
         if (received == null || received.isBlank()) {
@@ -151,7 +145,7 @@ public class VNPayService {
         return Optional.of(new VNPayCallback(txnRef, signed.get("vnp_TransactionNo"), amount, paid, responseCode));
     }
 
-    /** @param orderType kiểu của đơn đã đưa vào createPaymentUrl */
+    @Override
     public <T> Optional<PendingPayment<T>> findPending(String txnRef, Class<T> orderType) {
         String json = redisTemplate.opsForValue().get(PENDING_KEY + txnRef);
         if (json == null) {
@@ -165,6 +159,7 @@ public class VNPayService {
         }
     }
 
+    @Override
     public void markFailed(String txnRef, PendingPayment<?> pending, String reason) {
         try {
             savePending(txnRef, pending.failed(reason));
@@ -173,6 +168,7 @@ public class VNPayService {
         }
     }
 
+    @Override
     public void removePending(String txnRef) {
         redisTemplate.delete(PENDING_KEY + txnRef);
     }

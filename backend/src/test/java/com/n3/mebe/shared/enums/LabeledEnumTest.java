@@ -2,7 +2,7 @@ package com.n3.mebe.shared.enums;
 
 import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.order.entity.OrderStatus;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserStatus;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

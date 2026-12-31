@@ -1,6 +1,6 @@
 package com.n3.mebe.catalog.dto.response;
 
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 
 import java.math.BigDecimal;
 

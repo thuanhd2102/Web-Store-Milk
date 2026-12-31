@@ -5,9 +5,9 @@ import com.n3.mebe.order.dto.request.OrderRefundRequest;
 import com.n3.mebe.order.dto.request.OrderStatusRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.dto.request.UpdateOrderRequest;
-import com.n3.mebe.payment.dto.GatewayPayment;
+import com.n3.mebe.payment.api.GatewayPayment;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
-import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentMethod;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.entity.Order;
 

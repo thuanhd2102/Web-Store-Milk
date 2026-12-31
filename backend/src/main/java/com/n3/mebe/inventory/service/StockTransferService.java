@@ -1,6 +1,6 @@
 package com.n3.mebe.inventory.service;
 
-import com.n3.mebe.branch.service.BranchScope;
+import com.n3.mebe.branch.api.BranchScope;
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.inventory.InventoryPermissions;

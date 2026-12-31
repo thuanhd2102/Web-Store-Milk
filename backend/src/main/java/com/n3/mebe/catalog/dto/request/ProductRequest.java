@@ -3,13 +3,11 @@ package com.n3.mebe.catalog.dto.request;
 import jakarta.validation.constraints.*;
 import com.n3.mebe.shared.validation.Rules;
 import java.math.BigDecimal;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 
-import com.n3.mebe.catalog.entity.SubCategory;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.web.multipart.MultipartFile;
 
 
 @Data

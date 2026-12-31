@@ -1,5 +1,7 @@
 package com.n3.mebe.user.entity;
 
+import com.n3.mebe.user.api.UserStatus;
+import com.n3.mebe.user.api.UserRole;
 import java.time.Instant;
 import java.time.LocalDate;
 import jakarta.persistence.*;

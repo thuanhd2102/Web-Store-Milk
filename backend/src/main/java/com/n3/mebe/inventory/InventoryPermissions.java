@@ -1,6 +1,6 @@
 package com.n3.mebe.inventory;
 
-import com.n3.mebe.branch.service.BranchScope;
+import com.n3.mebe.branch.api.BranchScope;
 import com.n3.mebe.shared.security.PermissionDefinition;
 import com.n3.mebe.shared.security.PermissionProvider;
 import org.springframework.stereotype.Component;

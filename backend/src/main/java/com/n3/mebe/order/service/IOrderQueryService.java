@@ -1,16 +1,15 @@
 package com.n3.mebe.order.service;
 
-import com.n3.mebe.order.dto.response.OrderContactResponse;
+import com.n3.mebe.order.api.OrderApi;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse;
 import com.n3.mebe.shared.dto.PageResponse;
 
 import java.util.List;
-import java.util.Optional;
 
 /** Đọc đơn hàng. Đặt, huỷ, đổi trạng thái: {@link IOrderService}. */
-public interface IOrderQueryService {
+public interface IOrderQueryService extends OrderApi {
 
     List<OrderResponse> getOrdersList();
 
@@ -30,7 +29,4 @@ public interface IOrderQueryService {
     List<OrderDetailsResponse> getOrderDetailsById(int orderId);
 
     OrderTrackingResponse getTracking(int userId);
-
-    /** Người nhận trên đơn đầu tiên đặt bằng email này. */
-    Optional<OrderContactResponse> findFirstContact(String email);
 }

@@ -1,5 +1,6 @@
 package com.n3.mebe.order.controller;
 
+import com.n3.mebe.payment.api.VNPayGateway;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,9 @@ import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.shared.idempotency.IdempotencyTokenFactory;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
-import com.n3.mebe.payment.dto.response.PaymentResponse;
+import com.n3.mebe.payment.api.PaymentResponse;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.service.VNPayService;
+import com.n3.mebe.payment.api.VNPayCallback;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +34,7 @@ import java.util.Map;
 public class VnpayController {
 
 
-    private final VNPayService paymentService;
+    private final VNPayGateway vnPayGateway;
 
     private final IOrderPricingService pricingService;
 
@@ -55,14 +55,14 @@ public class VnpayController {
         IdempotencyToken idempotency = idempotencyFactory.create(idempotencyKey, userId, request).orElse(null);
         if (idempotency != null) {
             // Bấm lại cùng một lần đặt hàng: trả đúng link cũ, khách không thể trả tiền cho 2 link
-            PaymentResponse existing = paymentService.findPaymentUrl(idempotency).orElse(null);
+            PaymentResponse existing = vnPayGateway.findPaymentUrl(idempotency).orElse(null);
             if (existing != null) {
                 return ResponseEntity.ok(existing);
             }
         }
         BigDecimal total = pricingService.quote(request, userId).total();
 
-        PaymentResponse response = paymentService.createPaymentUrl(request, total, idempotency);
+        PaymentResponse response = vnPayGateway.createPaymentUrl(request, total, idempotency);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -70,7 +70,7 @@ public class VnpayController {
     ResponseEntity<?> transaction(@RequestParam Map<String, String> params) {
 
         TransactionStatusDTO transactionStatusDTO = new TransactionStatusDTO();
-        boolean paid = paymentService.verify(params).map(VNPayCallback::paid).orElse(false);
+        boolean paid = vnPayGateway.verify(params).map(VNPayCallback::paid).orElse(false);
         transactionStatusDTO.setStatus(paid ? "Ok" : "No");
         transactionStatusDTO.setMessage(paid ? "Successfully" : "Failed");
         transactionStatusDTO.setData("");

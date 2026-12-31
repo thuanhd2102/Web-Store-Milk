@@ -1,6 +1,6 @@
 package com.n3.mebe.persistence;
 
-import com.n3.mebe.branch.service.BranchScope;
+import com.n3.mebe.branch.service.StaffBranchScope;
 import com.n3.mebe.branch.service.BranchService;
 import com.n3.mebe.inventory.service.StockAdminService;
 import com.n3.mebe.inventory.service.StockLedger;
@@ -20,7 +20,7 @@ final class InventoryTestSupport {
 
     @TestConfiguration
     @Import({StockLedger.class, StockService.class, StockAdminService.class, StockTransferService.class,
-            WarehouseService.class, WarehouseAccess.class, BranchScope.class, BranchService.class})
+            WarehouseService.class, WarehouseAccess.class, StaffBranchScope.class, BranchService.class})
     static class Config {
         @Bean
         Clock clock() {

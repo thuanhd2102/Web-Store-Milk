@@ -1,7 +1,7 @@
 package com.n3.mebe.persistence;
 
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.branch.dto.BranchRequest;
 import com.n3.mebe.branch.service.BranchService;
@@ -14,7 +14,7 @@ import com.n3.mebe.inventory.dto.TransferRequest;
 import com.n3.mebe.inventory.dto.WarehouseRequest;
 import com.n3.mebe.inventory.dto.WarehouseResponse;
 import com.n3.mebe.inventory.entity.StockTransferStatus;
-import com.n3.mebe.inventory.service.IStockService;
+import com.n3.mebe.inventory.api.StockApi;
 import com.n3.mebe.inventory.service.StockAdminService;
 import com.n3.mebe.inventory.service.StockTransferService;
 import com.n3.mebe.inventory.service.WarehouseService;
@@ -79,7 +79,7 @@ class StockConcurrencyTest {
 
     private TransactionTemplate tx;
     @Autowired
-    private IStockService stockService;
+    private StockApi stockService;
     @Autowired
     private StockAdminService stockAdmin;
     @Autowired

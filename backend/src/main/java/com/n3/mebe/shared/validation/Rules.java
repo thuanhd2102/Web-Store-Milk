@@ -22,7 +22,7 @@ public final class Rules {
     public static final String PASSWORD_OPTIONAL = "\\s*|.{6,72}";
     public static final String PASSWORD_MSG = "Mật khẩu phải có 6-72 ký tự";
 
-    /** Cột tiền trong DB là DECIMAL(10, 2). */
+    /** Mức trần cho một số tiền người dùng nhập. Cột trong DB rộng hơn (DECIMAL(19, 2)) để chứa tổng đơn. */
     public static final String MONEY_MAX = "99999999";
     public static final String MONEY_MSG = "Số tiền phải từ 0 đến 99.999.999đ";
 

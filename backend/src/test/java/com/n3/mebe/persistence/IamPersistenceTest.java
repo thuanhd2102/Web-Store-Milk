@@ -13,7 +13,7 @@ import com.n3.mebe.iam.service.PermissionSyncService;
 import com.n3.mebe.shared.security.PermissionDefinition;
 import com.n3.mebe.shared.security.PermissionProvider;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;

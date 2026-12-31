@@ -27,6 +27,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "lint": "eslint src --max-warnings 81",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {
@@ -41,7 +42,7 @@
         ],
         "rules": {
           "no-restricted-imports": [
-            "warn",
+            "error",
             {
               "patterns": [
                 {
@@ -62,7 +63,7 @@
         ],
         "rules": {
           "no-restricted-imports": [
-            "warn",
+            "error",
             {
               "patterns": [
                 {
@@ -76,6 +77,12 @@
           ]
         }
       }
+    ]
+  },
+  "jest": {
+    "transformIgnorePatterns": [
+      "[/\\\\]node_modules[/\\\\](?!axios[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$",
+      "\\.module\\.(css|sass|scss)$"
     ]
   },
   "browserslist": {

@@ -110,6 +110,8 @@ public enum ErrorCode {
     ORDER_NOT_REFUNDABLE(1089, "Chỉ hoàn được đơn đã giao", HttpStatus.CONFLICT),
     ORDER_NOT_EDITABLE(1090, "Đơn đã giao hoặc đã đóng, không sửa được nữa", HttpStatus.CONFLICT),
     SESSION_EXPIRED(1092, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại", HttpStatus.UNAUTHORIZED),
+    PRODUCT_HAS_HISTORY(1093, "Sản phẩm đã có đơn hàng, lịch sử kho hoặc đánh giá nên không xoá được. Hãy chuyển sang \"Không còn bán\"", HttpStatus.CONFLICT),
+    CATEGORY_SLUG_EXIST(1094, "Đường dẫn danh mục đã tồn tại"),
     MAIL_SEND_FAILED(1091, "Chưa gửi được mail, vui lòng thử lại sau", HttpStatus.BAD_GATEWAY),
 
     UNCATEGORIZED_EXCEPTION(9999, "Uncategorized exception"),

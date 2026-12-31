@@ -5,8 +5,8 @@ import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
 import com.n3.mebe.user.dto.request.UserUpdateRequest;
 import com.n3.mebe.user.dto.response.UserResponse;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;

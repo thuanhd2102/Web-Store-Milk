@@ -69,12 +69,14 @@ Lần theo với `GET /api/v1/orders`: [OrderController.java](../../backend/src/
 
 | Kiểu | Dùng khi | Ví dụ |
 |---|---|---|
-| `@EventListener` | Hai việc phải cùng thành công hoặc cùng huỷ | Tạo sản phẩm → ghi tồn đầu: [ProductCreatedEvent.java](../../backend/src/main/java/com/n3/mebe/catalog/event/ProductCreatedEvent.java) |
-| `@TransactionalEventListener(AFTER_COMMIT)` | Việc phụ, hỏng cũng không được làm hỏng việc chính | Có hàng trở lại → báo khách đang chờ: [BackInStockListener.java](../../backend/src/main/java/com/n3/mebe/wishlist/listener/BackInStockListener.java) |
+| `@EventListener` | Hai việc phải cùng thành công hoặc cùng huỷ | Tạo sản phẩm → ghi tồn đầu: [ProductCreatedEvent.java](../../backend/src/main/java/com/n3/mebe/catalog/api/ProductCreatedEvent.java) |
+| `@ApplicationModuleListener` (Spring Modulith) | Việc phụ: hỏng không được kéo việc chính hỏng theo, nhưng cũng không được mất | Có hàng trở lại → báo khách đang chờ: [BackInStockListener.java](../../backend/src/main/java/com/n3/mebe/wishlist/listener/BackInStockListener.java) |
 
-Cách thứ ba là **đảo chiều phụ thuộc**: [VoucherUsage.java](../../backend/src/main/java/com/n3/mebe/voucher/service/VoucherUsage.java) là câu hỏi do `voucher` đặt ra, `order` trả lời bằng [OrderVoucherUsage.java](../../backend/src/main/java/com/n3/mebe/order/service/impl/OrderVoucherUsage.java).
+**Event bền:** `@ApplicationModuleListener` = chạy sau khi commit + ở luồng khác + transaction riêng. Event được ghi vào bảng `EVENT_PUBLICATION` cùng transaction với việc chính, nên có đơn là có event. Dấu "đã xong" lại ghi cùng transaction với việc của listener, nên chạy lại không tạo mail thứ hai. Listener gọi ra ngoài (HTTP, SMTP) thì không được bảo đảm đó, phải tự chống trùng. [EventRetryJob.java](../../backend/src/main/java/com/n3/mebe/shared/event/EventRetryJob.java) chạy lại event lỗi, lần sau chờ lâu gấp đôi lần trước.
 
-**Outbox:** gửi mail là gọi ra ngoài, không rollback được. [OrderPlacedMailListener.java](../../backend/src/main/java/com/n3/mebe/order/listener/OrderPlacedMailListener.java) chỉ *ghi* mail vào bảng `mail_outbox` cùng transaction với đơn hàng, [MailOutboxDispatcher.java](../../backend/src/main/java/com/n3/mebe/notification/service/impl/MailOutboxDispatcher.java) gửi sau và tự thử lại. Đơn hàng có thì mail không thể mất, kể cả khi app chết giữa chừng.
+Cách thứ ba là **đảo chiều phụ thuộc**: [VoucherUsage.java](../../backend/src/main/java/com/n3/mebe/voucher/api/VoucherUsage.java) là câu hỏi do `voucher` đặt ra, `order` trả lời bằng [OrderVoucherUsage.java](../../backend/src/main/java/com/n3/mebe/order/service/impl/OrderVoucherUsage.java).
+
+**Outbox:** gửi mail là gọi ra ngoài, không rollback được. [OrderPlacedMailListener.java](../../backend/src/main/java/com/n3/mebe/order/listener/OrderPlacedMailListener.java) chỉ *ghi* mail vào bảng `mail_outbox`, [MailOutboxDispatcher.java](../../backend/src/main/java/com/n3/mebe/notification/service/impl/MailOutboxDispatcher.java) gửi sau và tự thử lại. Đơn hàng có thì mail không thể mất, kể cả khi app chết giữa chừng.
 
 **Job định kỳ:** `@Scheduled` chạy ở mọi instance. `@SchedulerLock` trong [ProductService.java](../../backend/src/main/java/com/n3/mebe/catalog/service/impl/ProductService.java) bảo đảm chỉ một nơi chạy, cấu hình ở [SchedulerConfig.java](../../backend/src/main/java/com/n3/mebe/shared/config/SchedulerConfig.java).
 

@@ -1,15 +1,15 @@
 package com.n3.mebe.user.service.impl;
 
-import com.n3.mebe.user.event.PasswordChangedEvent;
+import com.n3.mebe.user.api.PasswordChangedEvent;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.dto.request.UserCreateRequest;
+import com.n3.mebe.user.api.UserCreateRequest;
 import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
 import com.n3.mebe.user.dto.request.UserUpdateRequest;
-import com.n3.mebe.user.event.UserAccessChangedEvent;
+import com.n3.mebe.user.api.UserAccessChangedEvent;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import com.n3.mebe.user.repository.IUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

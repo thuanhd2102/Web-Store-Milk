@@ -6,9 +6,9 @@ import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.payment.service.VNPayService;
 import org.mockito.Mockito;
 import java.math.BigDecimal;
@@ -135,7 +135,7 @@ class ProjectMeBeApplicationTests {
     }
 
     @Autowired
-    private com.n3.mebe.inventory.service.IStockService stockService;
+    private com.n3.mebe.inventory.api.StockApi stockService;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -162,7 +162,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private IOrderService orderService;
     @Autowired
-    private IPaymentService paymentService;
+    private PaymentApi paymentService;
 
     /** URL quay về + IPN tới cùng lúc trên SQL Server thật (khoá, unique index có điều kiện của V5). */
     @Test
@@ -357,7 +357,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private com.n3.mebe.notification.repository.IOutboxMailRepository outbox;
 
-    /** Đặt hàng ghi mail vào hộp thư đi cùng transaction (V8), và chỉ một instance giành được mail để gửi. */
+    /** Đặt hàng xong thì mail vào hộp thư đi (V8), và chỉ một instance giành được mail để gửi. */
     @Test
     void placedOrder_queuesMail_claimedOnce_onSqlServer() {
         PlaceOrderRequest request = new PlaceOrderRequest();
@@ -370,6 +370,7 @@ class ProjectMeBeApplicationTests {
                 "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY quantity DESC", Integer.class), 1)));
         String code = codCheckout.place(request, "it-outbox-key").getOrderCode();
 
+        eventually(() -> assertThat(mailsTo("outbox@mail.com")).isEqualTo(1));
         Map<String, Object> mail = jdbcTemplate.queryForMap("SELECT mail_id, body, [status] FROM mail_outbox WHERE recipient = 'outbox@mail.com'");
         assertThat(mail.get("status")).isEqualTo("PENDING");
         assertThat((String) mail.get("body")).contains(code).contains("Hộp");
@@ -381,7 +382,7 @@ class ProjectMeBeApplicationTests {
         assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isZero();
     }
 
-    @Autowired
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private com.n3.mebe.wishlist.service.impl.WishListService wishListJobs;
     @Autowired
     private net.javacrumbs.shedlock.core.LockProvider lockProvider;
@@ -414,11 +415,298 @@ class ProjectMeBeApplicationTests {
         int id = jdbcTemplate.queryForObject("SELECT user_id FROM [user] WHERE username = 'phien'", Integer.class);
         String token = refreshTokens.rotate(refreshTokens.issue(id).raw()).raw();
 
-        userService.setStatusUserForAdmin(id, com.n3.mebe.user.entity.UserStatus.BANNED);
+        userService.setStatusUserForAdmin(id, com.n3.mebe.user.api.UserStatus.BANNED);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> refreshTokens.rotate(token))
                 .hasMessage(com.n3.mebe.shared.exception.ErrorCode.SESSION_EXPIRED.getMessage());
         jdbcTemplate.update("DELETE FROM [user] WHERE user_id = ?", id);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_token WHERE user_id = ?", Integer.class, id)).isZero();
+    }
+
+    /** V12: dữ liệu vô nghĩa bị chặn ngay ở DB, kể cả khi code quên kiểm tra. */
+    @Test
+    void databaseRejectsBadRows() {
+        int product = jdbcTemplate.queryForObject("SELECT MIN(product_id) FROM product", Integer.class);
+        int order = jdbcTemplate.queryForObject("SELECT MIN(order_id) FROM [order]", Integer.class);
+        jdbcTemplate.update("INSERT INTO [user] (username, phone, email) VALUES ('trung', '0911111111', 'trung1@mail.com')");
+        String line = "INSERT INTO order_detail (order_id, product_id, product_name, quantity, price) VALUES ";
+
+        org.assertj.core.api.SoftAssertions.assertSoftly(softly -> List.of(
+                "INSERT INTO [user] (username, email) VALUES ('trung', 'trung2@mail.com')",
+                "INSERT INTO [user] (phone, email) VALUES ('0911111111', 'trung3@mail.com')",
+                "INSERT INTO voucher (voucher_code, discount_type, discount_value, quantity) VALUES ('SUMMER10', 'Percentage', 1, 1)",
+                "INSERT INTO category ([name], slug) SELECT N'Trùng', slug FROM category WHERE category_id = 1",
+                "INSERT INTO subcategory (parent_id, [name], slug) SELECT 1, N'Trùng', slug FROM subcategory WHERE subcategory_id = 1",
+                line + "(NULL, " + product + ", N'x', 1, 1)",
+                line + "(" + order + ", " + product + ", N'x', 0, 1)",
+                line + "(" + order + ", " + product + ", N'x', 1, -1)",
+                "UPDATE product SET quantity = -1 WHERE product_id = " + product,
+                "UPDATE [order] SET [status] = N'Bay lên trời' WHERE order_id = " + order,
+                "UPDATE [order] SET order_code = NULL WHERE order_id = " + order,
+                "UPDATE payment SET payment_status = NULL WHERE order_id = " + order,
+                "UPDATE review SET rate = 999"
+        ).forEach(sql -> softly.assertThatThrownBy(() -> jdbcTemplate.update(sql)).as(sql)
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)));
+
+        // Để trống thì không tính là trùng: tài khoản Google chưa có số điện thoại
+        assertThat(jdbcTemplate.update("INSERT INTO [user] (phone, email) VALUES ('', 'trong1@mail.com'), ('', 'trong2@mail.com'), "
+                + "(NULL, 'trong3@mail.com'), (NULL, 'trong4@mail.com')")).isEqualTo(4);
+    }
+
+    /** Thêm trạng thái mới trong enum mà quên migration thì test này đỏ, thay vì khách gặp lỗi 500. */
+    @Test
+    void statusChecks_acceptEveryEnumLabel() {
+        Map<String, com.n3.mebe.shared.enums.LabeledEnum[]> checks = Map.of(
+                "CK_order_status", com.n3.mebe.order.entity.OrderStatus.values(),
+                "CK_order_payment_status", com.n3.mebe.payment.api.PaymentStatus.values(),
+                "CK_order_type", com.n3.mebe.payment.api.PaymentMethod.values(),
+                "CK_payment_status", com.n3.mebe.payment.api.PaymentStatus.values(),
+                "CK_payment_type", com.n3.mebe.payment.api.PaymentMethod.values(),
+                "CK_product_status", com.n3.mebe.catalog.api.ProductStatus.values(),
+                "CK_wishlist_status", com.n3.mebe.wishlist.entity.WishListStatus.values());
+        checks.forEach((name, labels) -> {
+            List<String> definitions = jdbcTemplate.queryForList("SELECT definition FROM sys.check_constraints WHERE name = ?", String.class, name);
+            assertThat(definitions).as(name).hasSize(1);
+            for (var label : labels) assertThat(definitions.get(0)).as(name).contains("'" + label.getLabel() + "'");
+        });
+    }
+
+    @Test
+    void orderOver100Million_canBeSaved() {
+        int order = jdbcTemplate.queryForObject("SELECT order_id FROM [order] WHERE order_code = 'ORD001'", Integer.class);
+        BigDecimal before = jdbcTemplate.queryForObject("SELECT total_amount FROM [order] WHERE order_id = ?", BigDecimal.class, order);
+        try {
+            jdbcTemplate.update("UPDATE [order] SET total_amount = 250000000 WHERE order_id = ?", order);
+            assertThat(jdbcTemplate.queryForObject("SELECT total_amount FROM [order] WHERE order_id = ?", BigDecimal.class, order))
+                    .isEqualByComparingTo("250000000");
+        } finally {
+            jdbcTemplate.update("UPDATE [order] SET total_amount = ? WHERE order_id = ?", before, order);
+        }
+    }
+
+    @Autowired
+    private com.n3.mebe.catalog.service.IProductService productService;
+
+    /** Có sổ kho thì không xoá hẳn được, và sổ còn nguyên; chưa từng nhập hàng thì xoá được. */
+    @Test
+    void deletingProduct_neverErasesStockHistory() {
+        int warehouse = jdbcTemplate.queryForObject("SELECT warehouse_id FROM warehouse WHERE is_online_source = 1", Integer.class);
+        int used = newProduct("Đã nhập kho");
+        jdbcTemplate.update("INSERT INTO stock_movement (warehouse_id, product_id, type, quantity, balance_after) VALUES (?, ?, 'IN', 5, 5), (?, ?, 'OUT', -5, 0)",
+                warehouse, used, warehouse, used);
+        int unused = newProduct("Tạo nhầm");
+        jdbcTemplate.update("INSERT INTO stock_level (warehouse_id, product_id) VALUES (?, ?)", warehouse, unused);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> productService.deleteProductReal(used))
+                .hasMessageContaining("Không còn bán");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM stock_movement WHERE product_id = ?", Integer.class, used)).isEqualTo(2);
+        productService.deleteProductReal(unused);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM product WHERE product_id = ?", Integer.class, unused)).isZero();
+
+        jdbcTemplate.update("DELETE FROM stock_movement WHERE product_id = ?", used);
+        jdbcTemplate.update("DELETE FROM product WHERE product_id = ?", used);
+    }
+
+    private int newProduct(String name) {
+        return jdbcTemplate.queryForObject("INSERT INTO product (subcategory_id, [name], price, quantity, total_sold, product_view, [status]) "
+                + "OUTPUT INSERTED.product_id VALUES (1, ?, 1000, 0, 0, 0, N'Hết hàng')", Integer.class, name);
+    }
+
+    /** Một khách đặt 6 đơn khác hàng cùng lúc với một mã: chỉ một đơn được giảm. */
+    @Test
+    void memberUsesVoucherOnce_evenInParallel() throws Exception {
+        jdbcTemplate.update("INSERT INTO [user] (username, email, [status], role, point) VALUES ('ham-ma', 'hamma@mail.com', 'active', 'member', 0)");
+        int user = jdbcTemplate.queryForObject("SELECT user_id FROM [user] WHERE username = 'ham-ma'", Integer.class);
+        jdbcTemplate.update("INSERT INTO voucher (voucher_code, discount_type, discount_value, quantity, is_active, is_public, date_start, date_end) "
+                + "VALUES ('MOTLAN', 'Fixed Amount', 1000, 100, 1, 1, '2020-01-01', '2099-01-01')");
+        int voucher = jdbcTemplate.queryForObject("SELECT voucher_id FROM voucher WHERE voucher_code = 'MOTLAN'", Integer.class);
+        List<Integer> products = jdbcTemplate.queryForList(
+                "SELECT TOP 6 product_id FROM product WHERE quantity >= 5 AND price > 1000 ORDER BY quantity DESC, product_id", Integer.class);
+
+        List<Throwable> errors = inParallel(6, i -> {
+            PlaceOrderRequest request = new PlaceOrderRequest();
+            request.setUserId(user);
+            request.setVoucherId(voucher);
+            request.setShipAddress("1 Lê Lợi");
+            request.setItem(List.of(new OrderItemRequest(products.get(i), 1)));
+            orderService.placeOrder(request, com.n3.mebe.payment.api.PaymentMethod.COD, null);
+        });
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM [order] WHERE voucher_id = ?", Integer.class, voucher)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM voucher WHERE voucher_id = ?", Integer.class, voucher)).isEqualTo(99);
+        // Các câu đọc đơn theo id khách trên SQL Server thật
+        assertThat(orderQueries.getOrdersOfUser(user)).singleElement().satisfies(o -> {
+            assertThat(o.getUserId()).isEqualTo(user);
+            assertThat(o.getVoucherId()).isEqualTo(voucher);
+        });
+        assertThat(orderQueries.getOrdersListEmail("hamma@mail.com")).hasSize(1);
+        assertThat(orderQueries.getTracking(user).order()).singleElement()
+                .satisfies(o -> assertThat(o.items()).singleElement().satisfies(i -> assertThat(i.product().name()).isNotBlank()));
+        assertThat(errors).hasSize(5).allSatisfy(e -> assertThat(e)
+                .hasMessage(com.n3.mebe.shared.exception.ErrorCode.VOUCHER_USED.getMessage()));
+    }
+
+    @Autowired
+    private com.n3.mebe.order.service.IOrderQueryService orderQueries;
+
+    @Autowired
+    private com.n3.mebe.user.service.impl.UserAccountService userAccounts;
+
+    /** Sáu người đăng ký cùng một username cùng lúc: một người được, và người đó đăng nhập được. */
+    @Test
+    void sameUsernameInParallel_createsOneAccount() throws Exception {
+        List<Throwable> errors = inParallel(6, i -> {
+            var request = new com.n3.mebe.user.api.UserCreateRequest();
+            request.setFirstName("A");
+            request.setLastName("B");
+            request.setUsername("cung-ten");
+            request.setEmail("cungten" + i + "@mail.com");
+            request.setPhoneNumber("092222222" + i);
+            request.setPassword("matkhau1");
+            userAccounts.register(request);
+        });
+
+        assertThat(errors).hasSize(5);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM [user] WHERE username = 'cung-ten'", Integer.class)).isEqualTo(1);
+        assertThat(userService.findByUsername("cung-ten")).isPresent();
+    }
+
+    /** Lỗi trùng do database chặn ra tới người dùng là câu dễ hiểu, không phải lỗi 500. */
+    @Test
+    void duplicateCaughtByDatabase_isReadableOverHttp() throws Exception {
+        String slug = jdbcTemplate.queryForObject("SELECT slug FROM category WHERE category_id = 1", String.class);
+        var admin = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new com.n3.mebe.shared.security.AuthenticatedUser(1, "admin"), null,
+                org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("category:manage"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/categories")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(admin))
+                        .contentType("application/json").content("{\"name\":\"Tên mới\",\"slug\":\"" + slug + "\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("Đường dẫn danh mục đã tồn tại")));
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.n3.mebe.order.service.OrderMailer orderMailer;
+
+    /** Tạo mail xác nhận bị lỗi lần đầu: đơn vẫn còn, và mail phải tới được khách ở lần chạy lại, đúng một mail. */
+    @Test
+    void orderMailFailsOnce_isRetriedUntilQueued() {
+        Mockito.doThrow(new IllegalStateException("lỗi tạm thời")).doCallRealMethod().when(orderMailer).queueConfirmation(Mockito.any());
+
+        codCheckout.place(guestOrder("thulai@mail.com"), "it-retry-key");
+
+        eventually(() -> assertThat(mailsTo("thulai@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+        assertThat(mailsTo("thulai@mail.com")).isEqualTo(1);
+    }
+
+    /** Báo "đã có hàng" lỗi lần đầu thì khách đang chờ vẫn nhận được mail, không phải đợi tới nửa đêm. */
+    @Test
+    void backInStockFailsOnce_isRetried() {
+        int warehouse = jdbcTemplate.queryForObject("SELECT warehouse_id FROM warehouse WHERE is_online_source = 1", Integer.class);
+        int product = newProduct("Hàng khách đang chờ");
+        jdbcTemplate.update("INSERT INTO [user] (username, email, first_name, last_name, [status], role, point) "
+                + "VALUES ('cho-hang', 'chohang@mail.com', 'A', 'B', 'active', 'member', 0)");
+        jdbcTemplate.update("INSERT INTO wishlist (user_id, product_id, quantity, [status], estimated_date) "
+                + "SELECT user_id, ?, 1, N'Chờ thông báo', '2099-01-01' FROM [user] WHERE username = 'cho-hang'", product);
+        Mockito.doThrow(new IllegalStateException("lỗi tạm thời")).doCallRealMethod().when(wishListJobs).notifyBackInStock(product);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(s -> stockLedger.post(warehouse, Map.of(product, 5),
+                com.n3.mebe.inventory.entity.StockMovementType.OPENING, null, null));
+
+        eventually(() -> assertThat(mailsTo("chohang@mail.com")).isEqualTo(1));
+    }
+
+    @Autowired
+    private com.n3.mebe.inventory.service.StockLedger stockLedger;
+
+    private PlaceOrderRequest guestOrder(String email) {
+        PlaceOrderRequest request = new PlaceOrderRequest();
+        OrderUserCreateRequest guest = new OrderUserCreateRequest();
+        guest.setFirstName("Khách");
+        guest.setEmail(email);
+        request.setGuest(guest);
+        request.setShipAddress("1 Lê Lợi");
+        request.setItem(List.of(new OrderItemRequest(jdbcTemplate.queryForObject(
+                "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY quantity DESC", Integer.class), 1)));
+        return request;
+    }
+
+    private int mailsTo(String email) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mail_outbox WHERE recipient = ?", Integer.class, email);
+    }
+
+    /** App tắt khi đang xử lý: event nằm lại ở PROCESSING, không ai đụng tới. Phải được nhặt lên và chạy tiếp. */
+    @Test
+    void eventLeftByDeadInstance_isPickedUp() {
+        codCheckout.place(guestOrder("dodang@mail.com"), "it-crash-key");
+        eventually(() -> assertThat(mailsTo("dodang@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+        jdbcTemplate.update("DELETE FROM mail_outbox WHERE recipient = 'dodang@mail.com'");
+        int orderId = jdbcTemplate.queryForObject("SELECT order_id FROM [order] WHERE email = 'dodang@mail.com'", Integer.class);
+        assertThat(jdbcTemplate.update("UPDATE EVENT_PUBLICATION SET STATUS = 'PROCESSING', COMPLETION_DATE = NULL, "
+                + "PUBLICATION_DATE = DATEADD(MINUTE, -10, PUBLICATION_DATE), "
+                + "LAST_RESUBMISSION_DATE = DATEADD(MINUTE, -10, LAST_RESUBMISSION_DATE) "
+                + "WHERE SERIALIZED_EVENT = ?", "{\"orderId\":" + orderId + "}")).isEqualTo(1);
+
+        eventually(() -> assertThat(mailsTo("dodang@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+    }
+
+    /** Đơn không lưu được thì event cũng không được ở lại, nếu không khách nhận mail cho đơn không có. */
+    @Test
+    void rolledBackOrder_leavesNoEvent() {
+        int before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION", Integer.class);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
+            codCheckout.place(guestOrder("rollback@mail.com"), "it-rollback-event");
+            s.setRollbackOnly();
+        });
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION", Integer.class)).isEqualTo(before);
+        assertThat(mailsTo("rollback@mail.com")).isZero();
+    }
+
+    private int unfinishedEvents() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION WHERE STATUS <> 'COMPLETED'", Integer.class);
+    }
+
+    private static void eventually(org.awaitility.core.ThrowingRunnable check) {
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(check);
+    }
+
+    private interface Task {
+        void run(int index) throws Exception;
+    }
+
+    /** Chạy cùng lúc, trả về lỗi của những lượt thất bại. */
+    private static List<Throwable> inParallel(int threads, Task task) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Throwable> errors = new ArrayList<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    task.run(index);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> f : futures) {
+                try {
+                    f.get(60, TimeUnit.SECONDS);
+                } catch (java.util.concurrent.ExecutionException e) {
+                    errors.add(e.getCause());
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        return errors;
     }
 }

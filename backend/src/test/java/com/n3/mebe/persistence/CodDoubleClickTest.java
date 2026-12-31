@@ -1,7 +1,7 @@
 package com.n3.mebe.persistence;
 
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.catalog.service.impl.ProductService;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
@@ -66,7 +66,7 @@ class CodDoubleClickTest {
     @Autowired private IOrderRepository orderRepository;
     @Autowired private IOrderDetailsRepository orderDetailsRepository;
     @Autowired private IPaymentRepository paymentRepository;
-    @Autowired private com.n3.mebe.inventory.service.IStockService stockService;
+    @Autowired private com.n3.mebe.inventory.api.StockApi stockService;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 

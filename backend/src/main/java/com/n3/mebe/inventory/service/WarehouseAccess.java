@@ -1,6 +1,6 @@
 package com.n3.mebe.inventory.service;
 
-import com.n3.mebe.branch.service.BranchScope;
+import com.n3.mebe.branch.api.BranchScope;
 import com.n3.mebe.inventory.entity.Warehouse;
 import com.n3.mebe.inventory.repository.IWarehouseRepository;
 import com.n3.mebe.shared.exception.AppException;

@@ -8,8 +8,8 @@ import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.entity.Voucher;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
 import com.n3.mebe.voucher.repository.IVoucherRepository;
-import com.n3.mebe.voucher.service.VoucherDiscount;
-import com.n3.mebe.voucher.service.VoucherUsage;
+import com.n3.mebe.voucher.api.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -142,7 +142,7 @@ class VoucherServiceTest {
     @Test
     void alreadyUsedByMember_isRejected() {
         givenVoucher(voucher("Percentage", 10, null, null));
-        when(voucherUsage.hasUsed(5, "CODE")).thenReturn(true);
+        when(voucherUsage.hasUsed(5, VOUCHER_ID)).thenReturn(true);
 
         assertError(() -> voucherService.quoteDiscount(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
     }
@@ -172,6 +172,16 @@ class VoucherServiceTest {
 
         assertError(() -> voucherService.applyForOrder(VOUCHER_ID, money("100000"), null),
                 ErrorCode.VOUCHER_OUT_OF_USES);
+    }
+
+    /** Đơn khác của cùng khách commit xen giữa: lần hỏi đầu chưa thấy, hỏi lại sau khi khoá thì thấy. */
+    @Test
+    void applyForOrder_usedByParallelOrderOfSameMember_isRejected() {
+        givenVoucher(voucher("Percentage", 10, null, null));
+        when(voucherRepository.consumeOne(VOUCHER_ID)).thenReturn(1);
+        when(voucherUsage.hasUsed(5, VOUCHER_ID)).thenReturn(false, true);
+
+        assertError(() -> voucherService.applyForOrder(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
     }
 
     @Test

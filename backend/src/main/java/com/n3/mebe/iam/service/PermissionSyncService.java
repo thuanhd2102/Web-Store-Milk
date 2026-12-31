@@ -32,6 +32,7 @@ public class PermissionSyncService implements ApplicationRunner {
     private final Clock clock;
 
     @Override
+    @Transactional // gọi sync() bên dưới không đi qua proxy, nên transaction phải mở từ đây
     public void run(ApplicationArguments args) {
         sync();
     }

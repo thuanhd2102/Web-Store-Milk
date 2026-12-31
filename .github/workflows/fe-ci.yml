@@ -1,0 +1,45 @@
+# CI cho FE (React): cài đúng bản trong package-lock.json, kiểm tra ESLint, chạy test, build.
+# Chạy cho mọi nhánh, để biết lỗi trước khi merge vào dev.
+name: FE CI
+
+on:
+  push:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/fe-ci.yml"
+
+concurrency:
+  group: fe-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # Số cảnh báo tối đa nằm trong package.json. Sửa bớt cảnh báo cũ thì hạ số đó xuống, không tăng lên
+      - run: npm run lint
+
+      - run: npm test -- --watchAll=false
+
+      - name: Build
+        # Trên CI, react-scripts coi mọi cảnh báo là lỗi. Cảnh báo đã có bước lint lo
+        env:
+          CI: "false"
+        run: npm run build

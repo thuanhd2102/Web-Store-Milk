@@ -1,5 +1,6 @@
 package com.n3.mebe.iam.service;
 
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.iam.dto.UserRolesResponse;
 import com.n3.mebe.iam.entity.IamRole;
 import com.n3.mebe.iam.entity.IamUserRole;
@@ -8,9 +9,8 @@ import com.n3.mebe.iam.repository.IIamUserRoleRepository;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.security.CurrentUser;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
-import com.n3.mebe.user.repository.IUserRepository;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Gán role cho user. Luôn giữ ít nhất 1 super admin đang hoạt động, và chặn leo thang đặc quyền. */
@@ -33,7 +32,7 @@ public class UserRoleService {
 
     private final IIamUserRoleRepository userRoleRepository;
     private final IIamRoleRepository roleRepository;
-    private final IUserRepository userRepository;
+    private final UserApi userApi;
     private final PrivilegeGuard guard;
     private final IamAuditService audit;
     private final IamAuthorityService authorityService;
@@ -158,7 +157,7 @@ public class UserRoleService {
     }
 
     private void requireUser(int userId) {
-        if (!userRepository.existsById(userId)) throw new AppException(ErrorCode.NO_USER_EXIST);
+        if (userApi.findById(userId).isEmpty()) throw new AppException(ErrorCode.NO_USER_EXIST);
     }
 
     private static UserRolesResponse toResponse(int userId, List<IamRole> roles) {

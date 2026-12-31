@@ -1,12 +1,12 @@
 package com.n3.mebe.user.service.impl;
 
-import com.n3.mebe.user.event.PasswordChangedEvent;
+import com.n3.mebe.user.api.PasswordChangedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.util.DataUtils;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserStatus;
 import com.n3.mebe.user.repository.IUserRepository;
 import com.n3.mebe.user.service.IPasswordService;
 import lombok.RequiredArgsConstructor;

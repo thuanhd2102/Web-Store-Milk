@@ -1,11 +1,12 @@
 package com.n3.mebe.branch.service;
 
+import com.n3.mebe.branch.api.BranchCloseCheck;
 import com.n3.mebe.branch.dto.BranchRequest;
 import com.n3.mebe.branch.dto.BranchResponse;
 import com.n3.mebe.branch.dto.StaffResponse;
 import com.n3.mebe.branch.entity.Branch;
 import com.n3.mebe.branch.entity.StaffBranch;
-import com.n3.mebe.branch.event.BranchCreatedEvent;
+import com.n3.mebe.branch.api.BranchCreatedEvent;
 import com.n3.mebe.branch.repository.IBranchRepository;
 import com.n3.mebe.branch.repository.IStaffBranchRepository;
 import com.n3.mebe.shared.exception.AppException;

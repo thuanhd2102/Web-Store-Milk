@@ -1,12 +1,12 @@
 package com.n3.mebe.iam.service;
 
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.iam.entity.IamUserRole;
 import com.n3.mebe.iam.repository.IIamUserRoleRepository;
 import com.n3.mebe.shared.security.AuthorityResolver;
 import com.n3.mebe.shared.security.ResolvedAccess;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserStatus;
-import com.n3.mebe.user.repository.IUserRepository;
+import com.n3.mebe.user.api.UserStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -33,7 +33,7 @@ public class IamAuthorityService implements AuthorityResolver {
     /** Authority thêm cho user có role super admin, dùng trong SpEL: {@code hasRole('SUPER_ADMIN')}. */
     public static final String SUPER_ADMIN_AUTHORITY = "ROLE_SUPER_ADMIN";
 
-    private final IUserRepository userRepository;
+    private final UserApi userApi;
     private final IIamUserRoleRepository userRoleRepository;
     private final PermissionCatalog catalog;
     private final CacheManager cacheManager;
@@ -42,8 +42,8 @@ public class IamAuthorityService implements AuthorityResolver {
     @Cacheable(cacheNames = CACHE, key = "#userId")
     @Transactional(readOnly = true)
     public ResolvedAccess resolve(int userId) {
-        User user = userRepository.findById(userId).orElse(null);
-        if (user == null || user.getStatus() == UserStatus.BANNED) {
+        UserInfo user = userApi.findById(userId).orElse(null);
+        if (user == null || user.status() == UserStatus.BANNED) {
             return ResolvedAccess.inactive();
         }
 
@@ -60,7 +60,7 @@ public class IamAuthorityService implements AuthorityResolver {
         } else if (!links.isEmpty()) {
             authorities.addAll(userRoleRepository.findPermissionCodesByUserId(userId));
         }
-        return new ResolvedAccess(true, user.getUsername(), authorities);
+        return new ResolvedAccess(true, user.username(), authorities);
     }
 
     public void evictUser(int userId) {

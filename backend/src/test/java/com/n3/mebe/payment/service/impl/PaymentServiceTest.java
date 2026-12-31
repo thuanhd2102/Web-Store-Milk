@@ -1,9 +1,9 @@
 package com.n3.mebe.payment.service.impl;
 
-import com.n3.mebe.payment.dto.GatewayPayment;
+import com.n3.mebe.payment.api.GatewayPayment;
 import com.n3.mebe.payment.entity.Payment;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.entity.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentStatus;
 import com.n3.mebe.payment.repository.IPaymentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

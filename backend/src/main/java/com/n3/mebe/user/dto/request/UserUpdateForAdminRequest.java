@@ -2,7 +2,7 @@ package com.n3.mebe.user.dto.request;
 
 import jakarta.validation.constraints.*;
 import com.n3.mebe.shared.validation.Rules;
-import com.n3.mebe.user.entity.UserRole;
+import com.n3.mebe.user.api.UserRole;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;

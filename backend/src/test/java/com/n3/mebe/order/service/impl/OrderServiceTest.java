@@ -1,8 +1,12 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.service.IProductService;
-import com.n3.mebe.inventory.service.IStockService;
+import com.n3.mebe.user.api.UserStatus;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
+import com.n3.mebe.voucher.api.VoucherApi;
+import com.n3.mebe.catalog.api.ProductInfo;
+import com.n3.mebe.inventory.api.StockApi;
 import com.n3.mebe.order.dto.request.CancelOrderRequest;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
 import com.n3.mebe.order.dto.request.OrderRefundRequest;
@@ -19,21 +23,16 @@ import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
-import com.n3.mebe.payment.dto.GatewayPayment;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.entity.PaymentStatus;
-import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.api.GatewayPayment;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.service.IUserService;
-import com.n3.mebe.voucher.entity.Voucher;
-import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherDiscount;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -66,19 +65,17 @@ class OrderServiceTest {
     @Mock
     private IOrderDetailsRepository orderDetailsRepository;
     @Mock
-    private IProductService productService;
-    @Mock
-    private IStockService stockService;
+    private StockApi stockService;
     @Mock
     private IOrderPricingService pricingService;
     @Mock
-    private IVoucherService voucherService;
+    private VoucherApi voucherApi;
     @Mock
     private OrderMapper orderMapper;
     @Mock
-    private IUserService userService;
+    private UserApi userApi;
     @Mock
-    private IPaymentService paymentService;
+    private PaymentApi paymentService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
@@ -99,7 +96,7 @@ class OrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_CONFIRMATION);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
         assertThat(order.getOrderType()).isEqualTo(PaymentMethod.COD);
-        assertThat(order.getUser()).isNull();
+        assertThat(order.getUserId()).isNull();
         assertThat(order.getEmail()).isEqualTo("guest@example.com");
         assertThat(order.getOrderCode()).hasSize(8);
 
@@ -134,27 +131,23 @@ class OrderServiceTest {
         request.setGuest(null);
         request.setUserId(5);
         request.setVoucherId(7);
-        User user = new User();
-        user.setUserId(5);
-        user.setEmail("member@example.com");
-        when(userService.getUserById(5)).thenReturn(user);
+        when(userApi.getById(5)).thenReturn(new UserInfo(5, "member", "member@example.com", "A", "B", null,
+                UserRole.MEMBER, UserStatus.ACTIVE));
         givenCart(request, line(10, "100000", null, 3));
-        Voucher voucher = new Voucher();
-        voucher.setVoucherCode("GIAM30");
-        when(voucherService.applyForOrder(7, new BigDecimal("300000"), 5))
-                .thenReturn(new VoucherDiscount(voucher, new BigDecimal("30000")));
+        when(voucherApi.applyForOrder(7, new BigDecimal("300000"), 5))
+                .thenReturn(new VoucherDiscount(7, "GIAM30", new BigDecimal("30000")));
 
         GatewayPayment paid = new GatewayPayment("REF-1", "TXN-1", new BigDecimal("270000"));
         Order order = orderService.placeOrder(request, PaymentMethod.VNPAY, paid);
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo("270000");
-        assertThat(order.getVoucher()).isSameAs(voucher);
+        assertThat(order.getVoucherId()).isEqualTo(7);
         assertThat(order.getVoucherCode()).isEqualTo("GIAM30");
         assertThat(order.getSubtotal()).isEqualByComparingTo("300000");
         assertThat(order.getDiscountAmount()).isEqualByComparingTo("30000");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
-        assertThat(order.getUser()).isSameAs(user);
+        assertThat(order.getUserId()).isEqualTo(5);
         verify(paymentService).savePayment(order.getOrderId(), order.getTotalAmount(), PaymentMethod.VNPAY, paid);
     }
 
@@ -185,10 +178,8 @@ class OrderServiceTest {
         Order order = order(OrderStatus.PENDING_CONFIRMATION);
         order.setWarehouseId(3);
         order.setOrderCode("ABC");
-        Product product = new Product();
-        product.setProductId(10);
         OrderDetail detail = new OrderDetail();
-        detail.setProduct(product);
+        detail.setProductId(10);
         detail.setQuantity(2);
 
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
@@ -311,10 +302,8 @@ class OrderServiceTest {
         Order order = order(status);
         order.setWarehouseId(3);
         order.setOrderCode("ABC");
-        Product product = new Product();
-        product.setProductId(10);
         OrderDetail detail = new OrderDetail();
-        detail.setProduct(product);
+        detail.setProductId(10);
         detail.setQuantity(2);
         lenient().when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
         when(orderDetailsRepository.findByOrderOrderId(ORDER_ID)).thenReturn(List.of(detail));
@@ -339,15 +328,14 @@ class OrderServiceTest {
     // ---------- helpers ----------
 
     private Map<Integer, Integer> givenCart(PlaceOrderRequest request, PricedLine line) {
-        Map<Integer, Integer> quantities = new TreeMap<>(Map.of(line.product().getProductId(), line.quantity()));
+        Map<Integer, Integer> quantities = new TreeMap<>(Map.of(line.product().productId(), line.quantity()));
         when(pricingService.normalizeItems(request.getItem())).thenReturn(quantities);
         when(pricingService.priceItems(quantities)).thenReturn(new PricedCart(List.of(line), line.lineTotal()));
         return quantities;
     }
 
     private static PricedLine line(int productId, String price, String salePrice, int quantity) {
-        Product product = new Product();
-        product.setProductId(productId);
+        ProductInfo product = new ProductInfo(productId, "Sữa", null, new BigDecimal(price), null, null, 0);
         BigDecimal unit = new BigDecimal(salePrice != null ? salePrice : price);
         return new PricedLine(product, quantity, new BigDecimal(price), unit, unit.multiply(BigDecimal.valueOf(quantity)));
     }

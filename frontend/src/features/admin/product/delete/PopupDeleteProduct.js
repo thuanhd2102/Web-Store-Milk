@@ -2,14 +2,13 @@ import React, { useState } from 'react';
 import PopupConfirm from '../../../../shared/components/popup/PopupConfirm';
 import { meBeSrc } from '../../../../shared/api/meBeSrc';
 import Successful from '../../../../shared/components/popup/Successful';
+import { errorMessage } from '../../../../shared/utils/errorMessage';
 import PopupError from '../../../../shared/components/popup/PopupError';
 
 const PopupDeleteProduct = ({ show, handleClose, productId }) => {
     const [showModalConfirm, setShowModalConfirm] = useState(false);
     const [showModalSuccess, setShowModalSuccess] = useState(false);
-    const [showModalError, setShowModalError] = useState(false);
-
-    console.log(productId);
+    const [error, setError] = useState("");
 
     /**
      * Delete product
@@ -25,8 +24,8 @@ const PopupDeleteProduct = ({ show, handleClose, productId }) => {
             })
             .catch((err) => {
                 console.log(err);
-                setShowModalError(true);
-                setTimeout(() => setShowModalError(false), 3000);
+                setError(errorMessage(err));
+                setTimeout(() => setError(""), 5000);
             });
     };
     //-----End-----//
@@ -36,7 +35,7 @@ const PopupDeleteProduct = ({ show, handleClose, productId }) => {
         <>
             <PopupConfirm show={show} onHide={handleClose} message={"Bạn có chắc chắn xóa không?"} action={() => handleDelete()} textConfirm={"Xóa"} />
             <Successful show={showModalSuccess} onHide={() => setShowModalSuccess(false)} message={"Xoá thành công"} />
-            <PopupError show={showModalError} onHide={() => setShowModalError(false)} message={"Sản phẩm đang được bán không thể xóa"} />
+            <PopupError show={Boolean(error)} onHide={() => setError("")} message={error} />
         </>
     );
 };

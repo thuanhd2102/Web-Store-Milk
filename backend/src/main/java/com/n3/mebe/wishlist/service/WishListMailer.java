@@ -1,8 +1,8 @@
 package com.n3.mebe.wishlist.service;
 
-import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.notification.api.MailMessage;
 import com.n3.mebe.shared.config.ClockConfig;
-import com.n3.mebe.notification.service.IMailService;
+import com.n3.mebe.notification.api.MailApi;
 import com.n3.mebe.wishlist.entity.WishList;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -17,7 +17,7 @@ public class WishListMailer {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ClockConfig.BUSINESS_ZONE);
 
-    private final IMailService mailService;
+    private final MailApi mailService;
 
     public void queueRegistered(WishList wishList) {
         Map<String, Object> props = commonProps(wishList);

@@ -1,14 +1,16 @@
 package com.n3.mebe.order.service.impl;
 
+import com.n3.mebe.voucher.api.VoucherApi;
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.order.dto.request.UpdateOrderRequest;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.entity.OrderDetail;
 import com.n3.mebe.order.entity.OrderStatus;
 import com.n3.mebe.order.repository.IOrderDetailsRepository;
 import com.n3.mebe.order.repository.IOrderRepository;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.payment.entity.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentStatus;
 import lombok.RequiredArgsConstructor;
 
 
@@ -28,12 +30,10 @@ import com.n3.mebe.order.service.IOrderPricingService.OrderQuote;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.order.service.IOrderPricingService.PricedLine;
 import com.n3.mebe.order.service.IOrderService;
-import com.n3.mebe.payment.dto.GatewayPayment;
-import com.n3.mebe.payment.service.IPaymentService;
-import com.n3.mebe.inventory.service.IStockService;
-import com.n3.mebe.user.service.IUserService;
-import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.payment.api.GatewayPayment;
+import com.n3.mebe.payment.api.PaymentApi;
+import com.n3.mebe.inventory.api.StockApi;
+import com.n3.mebe.voucher.api.VoucherDiscount;
 import com.n3.mebe.shared.util.DataUtils;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,17 +61,17 @@ public class OrderService implements IOrderService {
 
     private final IOrderDetailsRepository orderDetailsRepository;
 
-    private final IUserService userService;
+    private final UserApi userApi;
 
-    private final IStockService stockService;
+    private final StockApi stockService;
 
     private final IOrderPricingService pricingService;
 
-    private final IVoucherService voucherService;
+    private final VoucherApi voucherApi;
 
     private final ApplicationEventPublisher eventPublisher;
 
-    private final IPaymentService paymentService;
+    private final PaymentApi paymentService;
 
     private final OrderMapper orderMapper;
 
@@ -87,7 +87,7 @@ public class OrderService implements IOrderService {
     private void restock(Order order) {
         Map<Integer, Integer> quantities = new TreeMap<>();
         orderDetailsRepository.findByOrderOrderId(order.getOrderId()).forEach(item ->
-                quantities.merge(item.getProduct().getProductId(), item.getQuantity(), Integer::sum));
+                quantities.merge(item.getProductId(), item.getQuantity(), Integer::sum));
         stockService.returnSale(order.getWarehouseId(), quantities, order.getOrderCode());
     }
 
@@ -139,7 +139,7 @@ public class OrderService implements IOrderService {
         order.setOrderCode(newOrderCode());
         order.setWarehouseId(stockService.sellOnline(quantities, order.getOrderCode()));
         VoucherDiscount voucher = request.getVoucherId() > 0
-                ? voucherService.applyForOrder(request.getVoucherId(), cart.subtotal(), buyerId)
+                ? voucherApi.applyForOrder(request.getVoucherId(), cart.subtotal(), buyerId)
                 : null;
         OrderQuote quote = OrderPricingService.toQuote(cart, voucher);
 
@@ -152,8 +152,8 @@ public class OrderService implements IOrderService {
         order.setStatus(cod ? OrderStatus.PENDING_CONFIRMATION : OrderStatus.PROCESSING);
         order.setPaymentStatus(cod ? PaymentStatus.UNPAID : PaymentStatus.PAID);
         order.setOrderType(paymentMethod);
-        order.setVoucher(voucher != null ? voucher.voucher() : null);
-        order.setVoucherCode(voucher != null ? voucher.voucher().getVoucherCode() : null);
+        order.setVoucherId(voucher != null ? voucher.voucherId() : null);
+        order.setVoucherCode(voucher != null ? voucher.voucherCode() : null);
         order.setSubtotal(cart.subtotal());
         order.setDiscountAmount(quote.discount());
         order.setShippingFee(BigDecimal.ZERO); // chưa thu phí giao hàng
@@ -173,9 +173,9 @@ public class OrderService implements IOrderService {
         for (PricedLine line : cart.lines()) {
             OrderDetail detail = new OrderDetail();
             detail.setOrder(order);
-            detail.setProduct(line.product());
-            detail.setProductName(line.product().getName());
-            detail.setProductImage(line.product().getImages());
+            detail.setProductId(line.product().productId());
+            detail.setProductName(line.product().name());
+            detail.setProductImage(line.product().images());
             detail.setQuantity(line.quantity());
             detail.setPrice(line.price());
             detail.setSalePrice(line.unitPrice());
@@ -193,20 +193,20 @@ public class OrderService implements IOrderService {
     private Integer applyBuyer(Order order, PlaceOrderRequest request) {
         OrderUserCreateRequest guest = request.getGuest();
         if (guest != null) {
-            order.setUser(null);
+            order.setUserId(null);
             order.setFirstName(guest.getFirstName());
             order.setLastName(guest.getLastName());
             order.setEmail(guest.getEmail());
             order.setPhoneNumber(guest.getPhoneNumber());
             return null;
         }
-        User user = userService.getUserById(request.getUserId());
-        order.setUser(user);
-        order.setFirstName(user.getFirstName());
-        order.setLastName(user.getLastName());
-        order.setEmail(user.getEmail());
-        order.setPhoneNumber(user.getPhoneNumber());
-        return user.getUserId();
+        UserInfo user = userApi.getById(request.getUserId());
+        order.setUserId(user.userId());
+        order.setFirstName(user.firstName());
+        order.setLastName(user.lastName());
+        order.setEmail(user.email());
+        order.setPhoneNumber(user.phoneNumber());
+        return user.userId();
     }
 
     private String newOrderCode() {

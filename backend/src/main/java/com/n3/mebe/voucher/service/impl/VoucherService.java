@@ -12,8 +12,8 @@ import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
 import com.n3.mebe.voucher.repository.IVoucherRepository;
 import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
-import com.n3.mebe.voucher.service.VoucherUsage;
+import com.n3.mebe.voucher.api.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherUsage;
 import com.n3.mebe.shared.util.DataUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -63,7 +63,7 @@ public class VoucherService implements IVoucherService {
     // <editor-fold default state="collapsed" desc="Check Used Voucher">
     @Override
     public boolean checkUsedVoucher(String code, int userId) {
-        boolean check = voucherUsage.hasUsed(userId, code);
+        boolean check = voucherUsage.hasUsed(userId, getVoucherByCode(code).getVoucherId());
         if (check){
             throw new AppException(ErrorCode.VOUCHER_USED);
         }else
@@ -94,11 +94,9 @@ public class VoucherService implements IVoucherService {
             throw new AppException(ErrorCode.VOUCHER_MINIMUM_NOT_REACHED);
         }
         // Mỗi member chỉ dùng 1 mã 1 lần (giữ quy tắc của checkUsedVoucher)
-        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherCode())) {
-            throw new AppException(ErrorCode.VOUCHER_USED);
-        }
+        requireNotUsed(voucherId, userId);
 
-        return new VoucherDiscount(voucher, calculateDiscount(voucher, subtotal));
+        return new VoucherDiscount(voucherId, voucher.getVoucherCode(), calculateDiscount(voucher, subtotal));
     }
 
     @Override
@@ -109,7 +107,16 @@ public class VoucherService implements IVoucherService {
         if (iVoucherRepository.consumeOne(voucherId) == 0) {
             throw new AppException(ErrorCode.VOUCHER_OUT_OF_USES);
         }
+        // Câu UPDATE trên đã khoá dòng voucher, đơn khác dùng mã này phải chờ. Hỏi lại sau khi có khoá mới thấy đơn
+        // vừa commit của chính khách này; lần hỏi trong quoteDiscount là lúc chưa khoá.
+        requireNotUsed(voucherId, userId);
         return result;
+    }
+
+    private void requireNotUsed(int voucherId, Integer userId) {
+        if (userId != null && voucherUsage.hasUsed(userId, voucherId)) {
+            throw new AppException(ErrorCode.VOUCHER_USED);
+        }
     }
 
     /**
