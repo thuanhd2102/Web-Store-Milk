@@ -37,7 +37,29 @@ services:
       timeout: 3s
       retries: 5
 
+  # Của warehouse-service (repo riêng), đặt ở đây cho gọn một nhóm. Chỉ bật mình nó: thêm "postgres" vào cuối lệnh up
+  postgres:
+    image: postgres:17-alpine
+    container_name: mebe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse
+      POSTGRES_DB: warehouse
+    # Mật khẩu đơn giản nên chỉ mở cho máy này. 5432 và 5433 đã có dự án khác dùng
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
+  postgres-data:
+    name: mebe-postgres-data
   # external: compose không bao giờ tự tạo lại hay xoá (kể cả `down -v`)
   sqlserver-data:
     external: true
