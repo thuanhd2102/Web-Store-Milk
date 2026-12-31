@@ -1,8 +1,8 @@
 package com.n3.mebe.order.entity;
 
 import java.math.BigDecimal;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.entity.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentStatus;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -14,7 +14,6 @@ import lombok.experimental.FieldDefaults;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 
 @Entity
 @Getter

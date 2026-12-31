@@ -1,7 +1,7 @@
 package com.n3.mebe.catalog.service.impl;
 
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

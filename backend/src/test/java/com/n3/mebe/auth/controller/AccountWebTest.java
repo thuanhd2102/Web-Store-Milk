@@ -1,5 +1,9 @@
 package com.n3.mebe.auth.controller;
 
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -21,8 +25,6 @@ import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.shared.security.AccessGuard;
 import com.n3.mebe.shared.security.AuthorityResolver;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.service.IUserAccountService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +56,7 @@ class AccountWebTest {
     @Autowired MockMvc mvc;
 
     @MockitoBean ILoginService loginService;
-    @MockitoBean IUserAccountService accountService;
+    @MockitoBean UserApi userApi;
     @MockitoBean GuestAccountService guestAccountService;
     @MockitoBean AccountMailer mailer;
     @MockitoBean OtpService otpService;
@@ -116,7 +118,7 @@ class AccountWebTest {
 
     @Test
     void signup_succeedsEvenIfWelcomeMailFails() throws Exception {
-        when(accountService.register(any())).thenReturn(new User());
+        when(userApi.register(any())).thenReturn(new UserInfo(5, "u", "u@mail.com", "A", "B", null, UserRole.MEMBER, UserStatus.ACTIVE));
         doThrow(new AppException(ErrorCode.MAIL_SEND_FAILED)).when(mailer).queueWelcome(any());
 
         mvc.perform(post("/user/signup").contentType(MediaType.APPLICATION_JSON).content("""
@@ -137,7 +139,7 @@ class AccountWebTest {
                 .andExpect(jsonPath("$.data.birthOfDate").exists())
                 .andExpect(jsonPath("$.data.phoneNumber").exists())
                 .andExpect(jsonPath("$.data.lastName").doesNotExist());
-        verify(accountService, never()).register(any());
+        verify(userApi, never()).register(any());
     }
 
     @Test

@@ -1,12 +1,12 @@
 package com.n3.mebe.inventory.service;
 
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.inventory.entity.StockLevel;
 import com.n3.mebe.inventory.entity.StockMovement;
 import com.n3.mebe.inventory.entity.StockMovementType;
 import com.n3.mebe.inventory.entity.Warehouse;
-import com.n3.mebe.inventory.event.ProductBackInStockEvent;
+import com.n3.mebe.inventory.api.ProductBackInStockEvent;
 import com.n3.mebe.inventory.repository.IStockLevelRepository;
 import com.n3.mebe.inventory.repository.IStockMovementRepository;
 import com.n3.mebe.inventory.repository.IWarehouseRepository;

@@ -1,9 +1,9 @@
 package com.n3.mebe.notification.service.impl;
 
-import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.notification.api.MailMessage;
 import com.n3.mebe.notification.entity.OutboxMail;
 import com.n3.mebe.notification.repository.IOutboxMailRepository;
-import com.n3.mebe.notification.service.IMailService;
+import com.n3.mebe.notification.api.MailApi;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class MailService implements IMailService {
+public class MailService implements MailApi {
 
     private final MailTransport sender;
 

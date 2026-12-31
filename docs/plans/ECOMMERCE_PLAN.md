@@ -90,7 +90,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 - [x] **order-snapshot**: đơn tự lưu tên hàng, ảnh, giá, mã voucher, tạm tính, giảm giá, phí ship. Admin sửa sản phẩm thì đơn cũ không đổi. Điền dữ liệu cho đơn cũ bằng migration.
 - [x] **db-rules**: database tự chặn dữ liệu sai (trùng, trống, số âm), tiền chứa được đơn trên 100 triệu, xoá sản phẩm không mất sổ kho, thêm index còn thiếu. Danh sách ở [DATABASE.md](../guides/DATABASE.md) mục 2.
 - [x] **order-no-entity**: `Order` và `OrderDetail` chỉ giữ id của khách, voucher, sản phẩm; không trỏ entity module khác.
-- [ ] **module-api**: mỗi module có một gói `api` công khai, module khác chỉ gọi vào đó (mục 5).
+- [x] **module-api**: mỗi module có một gói `api` công khai, module khác chỉ gọi vào đó (mục 5).
 - [ ] **durable-events**: event giữa các module ghi vào DB cùng transaction, lỗi thì tự chạy lại.
 - [ ] **ci-fe**: CI build và test FE cho mỗi lần push.
 
@@ -209,8 +209,9 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 
 | Vướng | Ở đâu | Cách gỡ |
 |---|---|---|
-| Entity trỏ sang module khác | `Order` → `User`, `Voucher`; `OrderDetail` → `Product`; `Review`, `WishList` → `User`, `Product`; `StockTransferLine` → `Product`; `Warehouse` → `Branch` | Chỉ giữ id và ảnh chụp dữ liệu cần dùng (nhóm 1, 8, 9) |
-| Module này dùng repository của module kia | `inventory → catalog`, `inventory → branch`, `iam → user` (danh sách ngoại lệ trong `ArchitectureTest`) | `product.quantity` về hẳn `inventory`; còn lại gọi qua `api`. Xoá hết ngoại lệ (nhóm 9) |
+| Entity trỏ sang module khác | `Review`, `WishList` → `User`, `Product`; `StockTransferLine` → `Product`; `Warehouse` → `Branch` | Chỉ giữ id và ảnh chụp dữ liệu cần dùng (nhóm 8, 9) |
+| Module này dùng repository của module kia | `inventory → catalog`, `inventory → branch` (danh sách `NOT_YET_THROUGH_API` trong `ArchitectureTest`) | `product.quantity` về hẳn `inventory`; còn lại gọi qua `api`. Xoá hết ngoại lệ (nhóm 9) |
+| Câu JPQL đọc bảng của module khác, ArchUnit không thấy được | `IStaffBranchRepository`, `IIamUserRoleRepository`, `IStockLevelRepository`, `IStockMovementRepository` | Khi tách: hỏi qua `api`, hoặc giữ bản sao dữ liệu cần đọc |
 | Event chỉ nằm trong bộ nhớ | Các `@EventListener` | Mục **durable-events** (nhóm 1) |
 | Khoá ngoại nối bảng của các module | Phần lớn bảng | Bảng mới không tạo khoá ngoại sang module khác; bảng cũ gỡ khi tách |
 | Đặt hàng là một transaction chạm `order`, `inventory`, `voucher`, `payment` | `OrderService.placeOrder` | **Giữ nguyên.** Đây là lợi thế lớn nhất của monolith; bốn phần này tách sau cùng |

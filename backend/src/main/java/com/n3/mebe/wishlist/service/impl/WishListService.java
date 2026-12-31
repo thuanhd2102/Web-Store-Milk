@@ -2,7 +2,7 @@ package com.n3.mebe.wishlist.service.impl;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.service.IProductService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;

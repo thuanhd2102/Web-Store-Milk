@@ -82,7 +82,7 @@ Hướng dẫn dùng và mở rộng: **`docs/guides/IAM.md`**. Tóm tắt:
 - [x] IAM4 `@PreAuthorize` theo permission cho mọi endpoint ghi dữ liệu + endpoint admin; `:own` qua `@access.can(...)` với `OwnershipResolver` cho order, order-code, review, address. Chặn đặt đơn/viết review/wishlist hộ người khác (userId trong request phải là chính mình). Security URL: chỉ `GET` catalog/voucher công khai (trước đây POST/DELETE sản phẩm, danh mục, voucher không cần đăng nhập!). 401/403 trả JSON.
 - [x] IAM5 API `/api/v1/iam/**` (permissions, roles CRUD, users/{id}/roles, audit) + `GET /api/v1/me/permissions`. Chống leo thang đặc quyền (`PrivilegeGuard`), giữ ≥1 super admin, role hệ thống không xoá/đổi mã, optimistic lock role.
 - [x] IAM6 Tests (104 unit test pass): `SecurityWebTest` (JWT thật → 401/403/200, đổi quyền có hiệu lực không cần token mới, method package-private vẫn bị chặn), `EndpointSecurityCoverageTest` (quyền gõ sai / endpoint ghi thiếu `@PreAuthorize` → đỏ), `RoleServiceTest`, `UserRoleServiceTest`, `IamAuthorityServiceTest`, `AccessGuardTest`, `PermissionCatalogTest`, `IamPersistenceTest` (JPQL + sync trên H2). Đã chạy app thật trên SQL Server: tạo role, gán, gỡ, leo thang bị chặn, đăng ký mới tự có MEMBER, audit đủ.
-- Module user không phụ thuộc iam: phát `user/event/UserAccessChangedEvent` (CREATED, ROLE_CHANGED, STATUS_CHANGED, DELETED), `iam/listener/UserAccessEventListener` xử lý trong cùng transaction. `UserService.updateRoleForAdmin` bỏ điều kiện ngược (chỉ đổi khi user đang là admin).
+- Module user không phụ thuộc iam: phát `user/api/UserAccessChangedEvent` (CREATED, ROLE_CHANGED, STATUS_CHANGED, DELETED), `iam/listener/UserAccessEventListener` xử lý trong cùng transaction. `UserService.updateRoleForAdmin` bỏ điều kiện ngược (chỉ đổi khi user đang là admin).
 - `ErrorCode` có thêm HTTP status riêng (mặc định 400): 401/403/404/409 cho lỗi phân quyền; `CONCURRENT_MODIFICATION` → 409. `GlobalExceptionHandler` map `AccessDeniedException` (trước đây rơi vào handler RuntimeException → 500). `server.error.include-stacktrace=never`.
 - Sửa kèm: đăng nhập sai username trước đây NPE → 500, giờ trả "sai tên đăng nhập hoặc mật khẩu".
 - Lưu ý dev: DevTools tự restart app khi `mvnw compile/test` ghi `target/classes` → Flyway có thể áp migration đang viết dở. Khi sửa migration chưa commit, tắt app trước. `TaskStop` không giết được JVM con của `spring-boot:run` → kiểm tra cổng 8080 và dừng theo PID.
@@ -170,7 +170,7 @@ Bảng module và chiều phụ thuộc: [docs/plans/CORE_PLAN.md](../plans/CORE
 
 ## Nhiều cửa hàng và kho (V7)
 
-- Tóm tắt ở `docs/plans/POS_PLAN.md` mục 0. Đổi tồn ở đâu cũng phải gọi `IStockService` hoặc `StockLedger.post`, không sửa thẳng `product.quantity`.
+- Tóm tắt ở `docs/plans/POS_PLAN.md` mục 0. Đổi tồn ở đâu cũng phải gọi `StockApi` hoặc `StockLedger.post`, không sửa thẳng `product.quantity`.
 - Thứ tự khoá: kho online → kho đang ghi → product → stock_level, productId tăng dần.
 - V7 cấp 4 quyền kho cho mọi role đang có `product:update`, vì trước đây họ sửa được số lượng.
 - Mail báo có hàng gửi khi tồn online từ 0 lên; mail lỗi thì yêu cầu vẫn ở "Chờ thông báo".

@@ -6,9 +6,9 @@ import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.payment.service.VNPayService;
 import org.mockito.Mockito;
 import java.math.BigDecimal;
@@ -135,7 +135,7 @@ class ProjectMeBeApplicationTests {
     }
 
     @Autowired
-    private com.n3.mebe.inventory.service.IStockService stockService;
+    private com.n3.mebe.inventory.api.StockApi stockService;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -162,7 +162,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private IOrderService orderService;
     @Autowired
-    private IPaymentService paymentService;
+    private PaymentApi paymentService;
 
     /** URL quay về + IPN tới cùng lúc trên SQL Server thật (khoá, unique index có điều kiện của V5). */
     @Test
@@ -414,7 +414,7 @@ class ProjectMeBeApplicationTests {
         int id = jdbcTemplate.queryForObject("SELECT user_id FROM [user] WHERE username = 'phien'", Integer.class);
         String token = refreshTokens.rotate(refreshTokens.issue(id).raw()).raw();
 
-        userService.setStatusUserForAdmin(id, com.n3.mebe.user.entity.UserStatus.BANNED);
+        userService.setStatusUserForAdmin(id, com.n3.mebe.user.api.UserStatus.BANNED);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> refreshTokens.rotate(token))
                 .hasMessage(com.n3.mebe.shared.exception.ErrorCode.SESSION_EXPIRED.getMessage());
@@ -457,11 +457,11 @@ class ProjectMeBeApplicationTests {
     void statusChecks_acceptEveryEnumLabel() {
         Map<String, com.n3.mebe.shared.enums.LabeledEnum[]> checks = Map.of(
                 "CK_order_status", com.n3.mebe.order.entity.OrderStatus.values(),
-                "CK_order_payment_status", com.n3.mebe.payment.entity.PaymentStatus.values(),
-                "CK_order_type", com.n3.mebe.payment.entity.PaymentMethod.values(),
-                "CK_payment_status", com.n3.mebe.payment.entity.PaymentStatus.values(),
-                "CK_payment_type", com.n3.mebe.payment.entity.PaymentMethod.values(),
-                "CK_product_status", com.n3.mebe.catalog.entity.ProductStatus.values(),
+                "CK_order_payment_status", com.n3.mebe.payment.api.PaymentStatus.values(),
+                "CK_order_type", com.n3.mebe.payment.api.PaymentMethod.values(),
+                "CK_payment_status", com.n3.mebe.payment.api.PaymentStatus.values(),
+                "CK_payment_type", com.n3.mebe.payment.api.PaymentMethod.values(),
+                "CK_product_status", com.n3.mebe.catalog.api.ProductStatus.values(),
                 "CK_wishlist_status", com.n3.mebe.wishlist.entity.WishListStatus.values());
         checks.forEach((name, labels) -> {
             List<String> definitions = jdbcTemplate.queryForList("SELECT definition FROM sys.check_constraints WHERE name = ?", String.class, name);
@@ -528,7 +528,7 @@ class ProjectMeBeApplicationTests {
             request.setVoucherId(voucher);
             request.setShipAddress("1 Lê Lợi");
             request.setItem(List.of(new OrderItemRequest(products.get(i), 1)));
-            orderService.placeOrder(request, com.n3.mebe.payment.entity.PaymentMethod.COD, null);
+            orderService.placeOrder(request, com.n3.mebe.payment.api.PaymentMethod.COD, null);
         });
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM [order] WHERE voucher_id = ?", Integer.class, voucher)).isEqualTo(1);
@@ -555,7 +555,7 @@ class ProjectMeBeApplicationTests {
     @Test
     void sameUsernameInParallel_createsOneAccount() throws Exception {
         List<Throwable> errors = inParallel(6, i -> {
-            var request = new com.n3.mebe.user.dto.request.UserCreateRequest();
+            var request = new com.n3.mebe.user.api.UserCreateRequest();
             request.setFirstName("A");
             request.setLastName("B");
             request.setUsername("cung-ten");

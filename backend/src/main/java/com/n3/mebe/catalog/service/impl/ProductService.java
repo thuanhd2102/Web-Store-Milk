@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.service.impl;
 
+import com.n3.mebe.catalog.api.ProductInfo;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -13,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import com.n3.mebe.catalog.dto.request.ProductRequest;
 import com.n3.mebe.catalog.dto.response.ProductResponse;
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.entity.SubCategory;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
@@ -22,7 +23,7 @@ import com.n3.mebe.catalog.repository.ISubCategoryRepository;
 import com.n3.mebe.catalog.mapper.ProductMapper;
 import com.n3.mebe.shared.storage.service.ICloudinaryService;
 import com.n3.mebe.catalog.service.IProductService;
-import com.n3.mebe.catalog.event.ProductCreatedEvent;
+import com.n3.mebe.catalog.api.ProductCreatedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -177,8 +178,9 @@ public class ProductService implements IProductService {
     }// </editor-fold>
 
     @Override
-    public List<Product> getProductsByIds(java.util.Collection<Integer> ids) {
-        return productRepository.findAllById(ids);
+    public List<ProductInfo> findProducts(java.util.Collection<Integer> ids) {
+        return productRepository.findAllById(ids).stream().map(p -> new ProductInfo(p.getProductId(), p.getName(),
+                p.getImages(), p.getPrice(), p.getSalePrice(), p.getStatus(), p.getQuantity())).toList();
     }
 
     // <editor-fold default state="collapsed" desc="Get Product By Id Response">

@@ -1,7 +1,9 @@
 package com.n3.mebe.persistence;
 
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse.TrackedOrder;
 import com.n3.mebe.order.entity.Order;
@@ -16,12 +18,11 @@ import com.n3.mebe.order.dto.request.OrderItemRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.catalog.service.impl.ProductService;
-import com.n3.mebe.inventory.service.IStockService;
-import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.inventory.api.StockApi;
+import com.n3.mebe.payment.api.PaymentMethod;
 import com.n3.mebe.payment.repository.IPaymentRepository;
 import com.n3.mebe.payment.service.impl.PaymentService;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +59,7 @@ class OrderSnapshotTest {
     @Autowired private IOrderRepository orderRepository;
     @Autowired private IOrderDetailsRepository orderDetailsRepository;
     @Autowired private IPaymentRepository paymentRepository;
-    @Autowired private IStockService stockService;
+    @Autowired private StockApi stockService;
 
     private OrderService orderService;
     private OrderQueryService queryService;
@@ -71,10 +72,11 @@ class OrderSnapshotTest {
         buyer.setUsername("buyer");
         buyer.setEmail("buyer@mail.com");
         em.persist(buyer);
-        IUserService userService = mock(IUserService.class);
-        when(userService.getUserById(buyer.getUserId())).thenReturn(buyer);
+        UserApi userApi = mock(UserApi.class);
+        when(userApi.getById(buyer.getUserId())).thenReturn(new UserInfo(buyer.getUserId(), "buyer", "buyer@mail.com",
+                null, null, null, null, null));
         ProductService productService = new ProductService(productRepository, null, null, null, null);
-        orderService = new OrderService(orderRepository, orderDetailsRepository, userService, stockService,
+        orderService = new OrderService(orderRepository, orderDetailsRepository, userApi, stockService,
                 new OrderPricingService(productService, null), null, event -> { },
                 new PaymentService(paymentRepository), null);
         queryService = new OrderQueryService(orderRepository, orderDetailsRepository,

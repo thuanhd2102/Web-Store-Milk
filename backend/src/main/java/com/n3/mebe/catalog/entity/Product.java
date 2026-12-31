@@ -1,5 +1,6 @@
 package com.n3.mebe.catalog.entity;
 
+import com.n3.mebe.catalog.api.ProductStatus;
 import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

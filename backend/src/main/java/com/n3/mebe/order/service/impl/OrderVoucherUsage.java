@@ -1,7 +1,7 @@
 package com.n3.mebe.order.service.impl;
 
 import com.n3.mebe.order.repository.IOrderRepository;
-import com.n3.mebe.voucher.service.VoucherUsage;
+import com.n3.mebe.voucher.api.VoucherUsage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

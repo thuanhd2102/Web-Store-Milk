@@ -1,6 +1,6 @@
 package com.n3.mebe.notification.service.impl;
 
-import com.n3.mebe.notification.dto.MailMessage;
+import com.n3.mebe.notification.api.MailMessage;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;

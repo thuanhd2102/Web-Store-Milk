@@ -1,11 +1,11 @@
 package com.n3.mebe.payment.service.impl;
 
-import com.n3.mebe.payment.dto.GatewayPayment;
+import com.n3.mebe.payment.api.GatewayPayment;
 import com.n3.mebe.payment.entity.Payment;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.entity.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentStatus;
 import com.n3.mebe.payment.repository.IPaymentRepository;
-import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.shared.util.DataUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,7 +16,7 @@ import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
-public class PaymentService implements IPaymentService {
+public class PaymentService implements PaymentApi {
 
     private final IPaymentRepository paymentRepository;
 

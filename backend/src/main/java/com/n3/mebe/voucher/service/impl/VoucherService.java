@@ -12,8 +12,8 @@ import com.n3.mebe.shared.exception.ErrorCode;
 import com.n3.mebe.voucher.mapper.VoucherMapper;
 import com.n3.mebe.voucher.repository.IVoucherRepository;
 import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
-import com.n3.mebe.voucher.service.VoucherUsage;
+import com.n3.mebe.voucher.api.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherUsage;
 import com.n3.mebe.shared.util.DataUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -94,9 +94,9 @@ public class VoucherService implements IVoucherService {
             throw new AppException(ErrorCode.VOUCHER_MINIMUM_NOT_REACHED);
         }
         // Mỗi member chỉ dùng 1 mã 1 lần (giữ quy tắc của checkUsedVoucher)
-        requireNotUsed(voucher, userId);
+        requireNotUsed(voucherId, userId);
 
-        return new VoucherDiscount(voucher, calculateDiscount(voucher, subtotal));
+        return new VoucherDiscount(voucherId, voucher.getVoucherCode(), calculateDiscount(voucher, subtotal));
     }
 
     @Override
@@ -109,12 +109,12 @@ public class VoucherService implements IVoucherService {
         }
         // Câu UPDATE trên đã khoá dòng voucher, đơn khác dùng mã này phải chờ. Hỏi lại sau khi có khoá mới thấy đơn
         // vừa commit của chính khách này; lần hỏi trong quoteDiscount là lúc chưa khoá.
-        requireNotUsed(result.voucher(), userId);
+        requireNotUsed(voucherId, userId);
         return result;
     }
 
-    private void requireNotUsed(Voucher voucher, Integer userId) {
-        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherId())) {
+    private void requireNotUsed(int voucherId, Integer userId) {
+        if (userId != null && voucherUsage.hasUsed(userId, voucherId)) {
             throw new AppException(ErrorCode.VOUCHER_USED);
         }
     }

@@ -1,6 +1,6 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.order.dto.response.OrderContactResponse;
+import com.n3.mebe.order.api.OrderContactResponse;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse;

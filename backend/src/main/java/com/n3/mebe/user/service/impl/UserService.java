@@ -1,6 +1,6 @@
 package com.n3.mebe.user.service.impl;
 
-import com.n3.mebe.user.event.PasswordChangedEvent;
+import com.n3.mebe.user.api.PasswordChangedEvent;
 import org.springframework.data.domain.Sort;
 import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.dto.PageResponse;
@@ -11,9 +11,9 @@ import com.n3.mebe.user.dto.request.UserUpdateForAdminRequest;
 import com.n3.mebe.user.dto.request.UserUpdateRequest;
 import com.n3.mebe.user.dto.response.UserResponse;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
-import com.n3.mebe.user.event.UserAccessChangedEvent;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
+import com.n3.mebe.user.api.UserAccessChangedEvent;
 import com.n3.mebe.user.mapper.UserMapper;
 import com.n3.mebe.user.repository.IUserRepository;
 import com.n3.mebe.user.service.IUserService;

@@ -1,5 +1,7 @@
 package com.n3.mebe.payment.entity;
 
+import com.n3.mebe.payment.api.PaymentStatus;
+import com.n3.mebe.payment.api.PaymentMethod;
 import java.math.BigDecimal;
 
 import jakarta.persistence.*;
@@ -10,7 +12,6 @@ import lombok.NoArgsConstructor;
 
 
 import java.time.Instant;
-import java.util.Set;
 
 @Entity
 @Getter

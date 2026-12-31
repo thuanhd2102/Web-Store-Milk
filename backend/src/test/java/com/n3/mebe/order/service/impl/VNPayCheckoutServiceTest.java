@@ -3,11 +3,11 @@ package com.n3.mebe.order.service.impl;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderService;
 import com.n3.mebe.order.service.impl.VNPayCheckoutService.Status;
-import com.n3.mebe.payment.dto.GatewayPayment;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
-import com.n3.mebe.payment.entity.PaymentMethod;
-import com.n3.mebe.payment.service.IPaymentService;
+import com.n3.mebe.payment.api.GatewayPayment;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
+import com.n3.mebe.payment.api.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentApi;
 import com.n3.mebe.payment.service.VNPayService;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
@@ -42,7 +42,7 @@ class VNPayCheckoutServiceTest {
     @Mock
     private IOrderService orderService;
     @Mock
-    private IPaymentService paymentService;
+    private PaymentApi paymentService;
 
     @InjectMocks
     private VNPayCheckoutService checkout;

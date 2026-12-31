@@ -1,11 +1,11 @@
 package com.n3.mebe.inventory.service;
 
 import com.n3.mebe.branch.entity.Branch;
-import com.n3.mebe.branch.event.BranchCreatedEvent;
+import com.n3.mebe.branch.api.BranchCreatedEvent;
 import com.n3.mebe.branch.repository.IBranchRepository;
-import com.n3.mebe.branch.service.BranchCloseCheck;
-import com.n3.mebe.branch.service.BranchScope;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.branch.api.BranchCloseCheck;
+import com.n3.mebe.branch.api.BranchScope;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.catalog.repository.IProductRepository;
 import com.n3.mebe.inventory.dto.WarehouseRequest;
 import com.n3.mebe.inventory.dto.WarehouseResponse;

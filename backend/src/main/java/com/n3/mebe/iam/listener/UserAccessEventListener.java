@@ -2,7 +2,7 @@ package com.n3.mebe.iam.listener;
 
 import com.n3.mebe.iam.service.IamAuthorityService;
 import com.n3.mebe.iam.service.UserRoleService;
-import com.n3.mebe.user.event.UserAccessChangedEvent;
+import com.n3.mebe.user.api.UserAccessChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

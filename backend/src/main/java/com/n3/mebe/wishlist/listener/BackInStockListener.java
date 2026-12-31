@@ -1,6 +1,6 @@
 package com.n3.mebe.wishlist.listener;
 
-import com.n3.mebe.inventory.event.ProductBackInStockEvent;
+import com.n3.mebe.inventory.api.ProductBackInStockEvent;
 import com.n3.mebe.wishlist.service.IWishListService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,13 +1,12 @@
 package com.n3.mebe.auth.service;
 
+import com.n3.mebe.order.api.OrderApi;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.auth.service.impl.OtpService;
-import com.n3.mebe.order.dto.response.OrderContactResponse;
-import com.n3.mebe.order.service.IOrderQueryService;
+import com.n3.mebe.order.api.OrderContactResponse;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.dto.request.UserCreateRequest;
-import com.n3.mebe.user.service.IUserAccountService;
-import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.user.api.UserCreateRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,9 +27,8 @@ class GuestAccountServiceTest {
 
     private static final String EMAIL = "a@mail.com";
 
-    @Mock IUserService users;
-    @Mock IUserAccountService accounts;
-    @Mock IOrderQueryService orders;
+    @Mock UserApi users;
+    @Mock OrderApi orders;
     @Mock OtpService otp;
     @Mock AccountMailer mailer;
     @InjectMocks GuestAccountService service;
@@ -42,7 +40,7 @@ class GuestAccountServiceTest {
         request.setEmail(EMAIL);
         service.register(request);
         verify(otp).requireVerified(EMAIL);
-        verify(accounts).register(request);
+        verify(users).register(request);
         verify(otp).clearVerified(EMAIL);
     }
 
@@ -52,7 +50,7 @@ class GuestAccountServiceTest {
         doThrow(new AppException(ErrorCode.EMAIL_NOT_VERIFIED)).when(otp).requireVerified(EMAIL);
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.getContact(EMAIL)).isInstanceOf(AppException.class);
-        verifyNoInteractions(orders, accounts);
+        verifyNoInteractions(orders, users);
     }
 
     @Test

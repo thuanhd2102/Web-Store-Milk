@@ -1,7 +1,7 @@
 package com.n3.mebe.catalog.dto.response;
 
 import java.math.BigDecimal;
-import com.n3.mebe.catalog.entity.ProductStatus;
+import com.n3.mebe.catalog.api.ProductStatus;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

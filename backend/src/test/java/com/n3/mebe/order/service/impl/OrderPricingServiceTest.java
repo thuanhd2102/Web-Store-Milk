@@ -1,17 +1,16 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.catalog.entity.Product;
-import com.n3.mebe.catalog.entity.ProductStatus;
-import com.n3.mebe.catalog.service.IProductService;
+import com.n3.mebe.voucher.api.VoucherApi;
+import com.n3.mebe.catalog.api.ProductInfo;
+import com.n3.mebe.catalog.api.ProductApi;
+import com.n3.mebe.catalog.api.ProductStatus;
 import com.n3.mebe.order.dto.request.OrderItemRequest;
 import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.service.IOrderPricingService.OrderQuote;
 import com.n3.mebe.order.service.IOrderPricingService.PricedCart;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.voucher.entity.Voucher;
-import com.n3.mebe.voucher.service.IVoucherService;
-import com.n3.mebe.voucher.service.VoucherDiscount;
+import com.n3.mebe.voucher.api.VoucherDiscount;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,9 +30,9 @@ import static org.mockito.Mockito.when;
 class OrderPricingServiceTest {
 
     @Mock
-    private IProductService productService;
+    private ProductApi productApi;
     @Mock
-    private IVoucherService voucherService;
+    private VoucherApi voucherApi;
 
     @InjectMocks
     private OrderPricingService pricingService;
@@ -82,9 +81,7 @@ class OrderPricingServiceTest {
 
     @Test
     void priceItems_discontinuedProduct_isRejected() {
-        Product p = product(1, "100000", null, 10);
-        p.setStatus(ProductStatus.DISCONTINUED);
-        givenProducts(p);
+        givenProducts(new ProductInfo(1, "Sữa", null, new BigDecimal("100000"), null, ProductStatus.DISCONTINUED, 10));
 
         assertError(() -> pricingService.priceItems(Map.of(1, 1)), ErrorCode.PRODUCT_NOT_FOR_SALE);
     }
@@ -94,8 +91,8 @@ class OrderPricingServiceTest {
         givenProducts(product(1, "100000", null, 10));
         PlaceOrderRequest request = request(3);
         request.setVoucherId(7);
-        when(voucherService.quoteDiscount(7, new BigDecimal("300000"), 5))
-                .thenReturn(new VoucherDiscount(new Voucher(), new BigDecimal("30000")));
+        when(voucherApi.quoteDiscount(7, new BigDecimal("300000"), 5))
+                .thenReturn(new VoucherDiscount(7, "CODE", new BigDecimal("30000")));
 
         OrderQuote quote = pricingService.quote(request, 5);
 
@@ -116,18 +113,13 @@ class OrderPricingServiceTest {
         return request;
     }
 
-    private void givenProducts(Product... products) {
-        when(productService.getProductsByIds(anyCollection())).thenReturn(List.of(products));
+    private void givenProducts(ProductInfo... products) {
+        when(productApi.findProducts(anyCollection())).thenReturn(List.of(products));
     }
 
-    static Product product(int id, String price, String salePrice, int quantity) {
-        Product p = new Product();
-        p.setProductId(id);
-        p.setPrice(new BigDecimal(price));
-        p.setSalePrice(salePrice == null ? null : new BigDecimal(salePrice));
-        p.setQuantity(quantity);
-        p.setStatus(ProductStatus.IN_STOCK);
-        return p;
+    static ProductInfo product(int id, String price, String salePrice, int quantity) {
+        return new ProductInfo(id, "Sữa", null, new BigDecimal(price), salePrice == null ? null : new BigDecimal(salePrice),
+                ProductStatus.IN_STOCK, quantity);
     }
 
     private static void assertError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, ErrorCode code) {

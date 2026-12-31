@@ -1,7 +1,7 @@
 package com.n3.mebe.order.service;
 
-import com.n3.mebe.notification.dto.MailMessage;
-import com.n3.mebe.notification.service.IMailService;
+import com.n3.mebe.notification.api.MailMessage;
+import com.n3.mebe.notification.api.MailApi;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.repository.IOrderDetailsRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +14,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OrderMailer {
 
-    private final IMailService mailService;
+    private final MailApi mailService;
 
     private final IOrderDetailsRepository orderDetailsRepository;
 

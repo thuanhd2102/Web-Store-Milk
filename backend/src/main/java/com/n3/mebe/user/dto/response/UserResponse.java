@@ -1,7 +1,7 @@
 package com.n3.mebe.user.dto.response;
 
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 
 
 import jakarta.persistence.Column;

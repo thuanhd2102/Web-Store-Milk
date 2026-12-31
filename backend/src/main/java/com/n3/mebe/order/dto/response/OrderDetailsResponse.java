@@ -2,7 +2,6 @@ package com.n3.mebe.order.dto.response;
 
 import java.math.BigDecimal;
 
-import com.n3.mebe.order.dto.response.OrderResponse;
 import lombok.Data;
 
 @Data

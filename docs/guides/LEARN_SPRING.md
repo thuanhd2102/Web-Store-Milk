@@ -69,10 +69,10 @@ Lần theo với `GET /api/v1/orders`: [OrderController.java](../../backend/src/
 
 | Kiểu | Dùng khi | Ví dụ |
 |---|---|---|
-| `@EventListener` | Hai việc phải cùng thành công hoặc cùng huỷ | Tạo sản phẩm → ghi tồn đầu: [ProductCreatedEvent.java](../../backend/src/main/java/com/n3/mebe/catalog/event/ProductCreatedEvent.java) |
+| `@EventListener` | Hai việc phải cùng thành công hoặc cùng huỷ | Tạo sản phẩm → ghi tồn đầu: [ProductCreatedEvent.java](../../backend/src/main/java/com/n3/mebe/catalog/api/ProductCreatedEvent.java) |
 | `@TransactionalEventListener(AFTER_COMMIT)` | Việc phụ, hỏng cũng không được làm hỏng việc chính | Có hàng trở lại → báo khách đang chờ: [BackInStockListener.java](../../backend/src/main/java/com/n3/mebe/wishlist/listener/BackInStockListener.java) |
 
-Cách thứ ba là **đảo chiều phụ thuộc**: [VoucherUsage.java](../../backend/src/main/java/com/n3/mebe/voucher/service/VoucherUsage.java) là câu hỏi do `voucher` đặt ra, `order` trả lời bằng [OrderVoucherUsage.java](../../backend/src/main/java/com/n3/mebe/order/service/impl/OrderVoucherUsage.java).
+Cách thứ ba là **đảo chiều phụ thuộc**: [VoucherUsage.java](../../backend/src/main/java/com/n3/mebe/voucher/api/VoucherUsage.java) là câu hỏi do `voucher` đặt ra, `order` trả lời bằng [OrderVoucherUsage.java](../../backend/src/main/java/com/n3/mebe/order/service/impl/OrderVoucherUsage.java).
 
 **Outbox:** gửi mail là gọi ra ngoài, không rollback được. [OrderPlacedMailListener.java](../../backend/src/main/java/com/n3/mebe/order/listener/OrderPlacedMailListener.java) chỉ *ghi* mail vào bảng `mail_outbox` cùng transaction với đơn hàng, [MailOutboxDispatcher.java](../../backend/src/main/java/com/n3/mebe/notification/service/impl/MailOutboxDispatcher.java) gửi sau và tự thử lại. Đơn hàng có thì mail không thể mất, kể cả khi app chết giữa chừng.
 

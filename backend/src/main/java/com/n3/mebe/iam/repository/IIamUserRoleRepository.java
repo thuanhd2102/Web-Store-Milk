@@ -2,7 +2,7 @@ package com.n3.mebe.iam.repository;
 
 import com.n3.mebe.iam.entity.IamUserRole;
 import com.n3.mebe.iam.entity.IamUserRoleId;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

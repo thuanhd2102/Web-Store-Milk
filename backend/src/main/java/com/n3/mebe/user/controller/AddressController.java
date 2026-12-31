@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 
 import com.n3.mebe.user.dto.request.CreateAddressRequest;
 import com.n3.mebe.user.dto.request.UpdateAddressRequest;
-import com.n3.mebe.user.dto.request.UserCreateRequest;
 import com.n3.mebe.shared.dto.ResponseData;
 import com.n3.mebe.user.dto.response.AddressResponse;
 import com.n3.mebe.user.entity.Address;

@@ -1,13 +1,12 @@
 package com.n3.mebe.auth.service;
 
+import com.n3.mebe.order.api.OrderApi;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.auth.service.impl.OtpService;
-import com.n3.mebe.order.dto.response.OrderContactResponse;
-import com.n3.mebe.order.service.IOrderQueryService;
+import com.n3.mebe.order.api.OrderContactResponse;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.dto.request.UserCreateRequest;
-import com.n3.mebe.user.service.IUserAccountService;
-import com.n3.mebe.user.service.IUserService;
+import com.n3.mebe.user.api.UserCreateRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,11 +15,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GuestAccountService {
 
-    private final IUserService userService;
+    private final UserApi userApi;
 
-    private final IUserAccountService accountService;
-
-    private final IOrderQueryService orderQueryService;
+    private final OrderApi orderApi;
 
     private final OtpService otpService;
 
@@ -28,10 +25,10 @@ public class GuestAccountService {
 
     /** @return false nếu email chưa từng mua hàng */
     public boolean sendOtp(String email) {
-        if (userService.existsByEmail(email)) {
+        if (userApi.existsByEmail(email)) {
             throw new AppException(ErrorCode.EMAIL_HAVE_ACCOUNT);
         }
-        OrderContactResponse contact = orderQueryService.findFirstContact(email).orElse(null);
+        OrderContactResponse contact = orderApi.findFirstContact(email).orElse(null);
         if (contact == null) {
             return false;
         }
@@ -48,13 +45,13 @@ public class GuestAccountService {
     /** Tên, số điện thoại của khách: chỉ trả cho người đã xác minh email bằng OTP. */
     public OrderContactResponse getContact(String email) {
         otpService.requireVerified(email);
-        return orderQueryService.findFirstContact(email)
+        return orderApi.findFirstContact(email)
                 .orElseThrow(() -> new AppException(ErrorCode.EMAIL_NO_EXIST));
     }
 
     public void register(UserCreateRequest request) {
         otpService.requireVerified(request.getEmail());
-        accountService.register(request);
+        userApi.register(request);
         otpService.clearVerified(request.getEmail());
     }
 }

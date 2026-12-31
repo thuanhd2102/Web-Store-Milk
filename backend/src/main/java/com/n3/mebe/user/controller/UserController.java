@@ -3,8 +3,8 @@ package com.n3.mebe.user.controller;
 import com.n3.mebe.shared.dto.PageResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import lombok.RequiredArgsConstructor;
 
 

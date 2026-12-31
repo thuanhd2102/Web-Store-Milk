@@ -1,10 +1,10 @@
 package com.n3.mebe.payment.service;
 
-import com.n3.mebe.payment.dto.response.PaymentResponse;
+import com.n3.mebe.payment.api.PaymentResponse;
 import tools.jackson.databind.ObjectMapper;
 import com.n3.mebe.payment.config.VNPayProperties;
-import com.n3.mebe.payment.dto.PendingPayment;
-import com.n3.mebe.payment.dto.VNPayCallback;
+import com.n3.mebe.payment.api.PendingPayment;
+import com.n3.mebe.payment.api.VNPayCallback;
 import com.n3.mebe.payment.util.VNPayUtils;
 import com.n3.mebe.shared.exception.AppException;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;

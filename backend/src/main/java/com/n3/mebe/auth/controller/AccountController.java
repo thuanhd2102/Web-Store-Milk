@@ -1,15 +1,15 @@
 package com.n3.mebe.auth.controller;
 
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.auth.service.AccountMailer;
 import com.n3.mebe.auth.service.GuestAccountService;
 import com.n3.mebe.auth.service.impl.OtpService;
-import com.n3.mebe.order.dto.response.OrderContactResponse;
+import com.n3.mebe.order.api.OrderContactResponse;
 import com.n3.mebe.shared.dto.ResponseData;
 import com.n3.mebe.shared.validation.Rules;
 import com.n3.mebe.shared.web.RateLimit;
-import com.n3.mebe.user.dto.request.UserCreateRequest;
-import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.service.IUserAccountService;
+import com.n3.mebe.user.api.UserCreateRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AccountController {
 
-    private final IUserAccountService accountService;
+    private final UserApi userApi;
 
     private final GuestAccountService guestAccountService;
 
@@ -39,12 +39,12 @@ public class AccountController {
     @RateLimit(name = "signup", max = 10, windowSeconds = 600)
     @PostMapping({"/api/v1/auth/signup", "/user/signup"})
     public ResponseEntity<ResponseData> register(@Valid @RequestBody UserCreateRequest request) {
-        User user = accountService.register(request);
+        UserInfo user = userApi.register(request);
         try {
             mailer.queueWelcome(user);
         } catch (RuntimeException e) {
             // Tài khoản đã tạo xong: lỗi mail không được báo thành đăng ký thất bại
-            log.warn("Không tạo được mail chào mừng cho user {}", user.getUserId(), e);
+            log.warn("Không tạo được mail chào mừng cho user {}", user.userId(), e);
         }
         return result(true, "Đăng ký thành công");
     }

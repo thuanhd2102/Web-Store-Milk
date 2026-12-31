@@ -1,6 +1,6 @@
 package com.n3.mebe.user.repository;
 
-import com.n3.mebe.user.entity.UserRole;
+import com.n3.mebe.user.api.UserRole;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;

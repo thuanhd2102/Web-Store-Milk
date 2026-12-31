@@ -1,0 +1,13 @@
+package com.n3.mebe.payment.api;
+
+import lombok.Data;
+
+@Data
+public class PaymentResponse {
+
+    private String status;
+    private String message;
+    private String url;
+    private String paymentID;
+
+}

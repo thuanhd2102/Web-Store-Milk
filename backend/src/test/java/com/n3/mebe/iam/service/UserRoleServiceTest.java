@@ -1,13 +1,14 @@
 package com.n3.mebe.iam.service;
 
+import com.n3.mebe.user.api.UserInfo;
+import com.n3.mebe.user.api.UserApi;
 import com.n3.mebe.iam.entity.IamRole;
 import com.n3.mebe.iam.entity.IamUserRole;
 import com.n3.mebe.iam.repository.IIamRoleRepository;
 import com.n3.mebe.iam.repository.IIamUserRoleRepository;
 import com.n3.mebe.shared.exception.ErrorCode;
-import com.n3.mebe.user.entity.UserRole;
-import com.n3.mebe.user.entity.UserStatus;
-import com.n3.mebe.user.repository.IUserRepository;
+import com.n3.mebe.user.api.UserRole;
+import com.n3.mebe.user.api.UserStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class UserRoleServiceTest {
 
     @Mock IIamUserRoleRepository userRoleRepository;
     @Mock IIamRoleRepository roleRepository;
-    @Mock IUserRepository userRepository;
+    @Mock UserApi users;
     @Mock IamAuditService audit;
     @Mock IamAuthorityService authorityService;
 
@@ -53,9 +54,10 @@ class UserRoleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserRoleService(userRoleRepository, roleRepository, userRepository, new PrivilegeGuard(),
+        service = new UserRoleService(userRoleRepository, roleRepository, users, new PrivilegeGuard(),
                 audit, authorityService, Clock.fixed(Instant.parse("2026-12-19T00:00:00Z"), ZoneId.of("UTC")));
-        lenient().when(userRepository.existsById(any())).thenReturn(true);
+        lenient().when(users.findById(org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(java.util.Optional.of(new UserInfo(5, "u", "u@mail.com", "A", "B", null, null, UserStatus.ACTIVE)));
         lenient().when(roleRepository.findWithPermissionsByRoleId(any())).thenAnswer(inv -> Optional.of(
                 List.of(superAdmin, staff, member).stream().filter(r -> r.getRoleId().equals(inv.getArgument(0)))
                         .findFirst().orElseThrow()));

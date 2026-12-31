@@ -4,7 +4,7 @@ import com.n3.mebe.order.dto.request.PlaceOrderRequest;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.repository.IOrderRepository;
 import com.n3.mebe.order.service.IOrderService;
-import com.n3.mebe.payment.entity.PaymentMethod;
+import com.n3.mebe.payment.api.PaymentMethod;
 import com.n3.mebe.shared.idempotency.IdempotencyToken;
 import com.n3.mebe.shared.idempotency.IdempotencyTokenFactory;
 import lombok.RequiredArgsConstructor;
