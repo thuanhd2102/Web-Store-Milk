@@ -181,6 +181,7 @@ Bảng module và chiều phụ thuộc: [docs/plans/CORE_PLAN.md](../plans/CORE
 - Mapper viết tay, không còn ModelMapper. `open-in-view` tắt: map sang DTO trong service.
 - FE và BE phải deploy cùng lúc: FE chỉ gọi `/api/v1/...`. Đường dẫn cũ vẫn chạy, không thêm mới.
 - Đăng nhập: JWT 30 phút, refresh token trong cookie `mebe_refresh`. Chạy HTTPS thì đặt `COOKIE_SECURE=true`. FE và BE phải cùng site (khác cổng hoặc subdomain thì được), nếu không trình duyệt không gửi cookie.
+- Event cho listener chạy sau commit nằm trong `EVENT_PUBLICATION` (V13), lưu tên class của event và listener: đổi tên hay chuyển gói thì event chưa xong không chạy lại được, phải để xử lý hết trước. Event `ABANDONED` (lỗi 10 lần) muốn chạy lại: `UPDATE EVENT_PUBLICATION SET STATUS='FAILED', COMPLETION_DATE=NULL, COMPLETION_ATTEMPTS=1 WHERE ID=...`.
 - Mail đơn hàng, chào mừng, báo có hàng đi qua `mail_outbox`. Mail `FAILED` muốn gửi lại: đặt `status='PENDING', attempts=0`.
 - Job mới có `@Scheduled` phải kèm `@SchedulerLock`.
 - `Instant` ghi xuống DB theo múi giờ của JVM. Đừng đổi TZ của server đang có dữ liệu.

@@ -1,10 +1,10 @@
 # Database của Me&Be
 
-Tính tới migration V12 (2026-12-31). Bảng nào thuộc module nào thì chỉ module đó được ghi.
+Tính tới migration V13 (2027-01-01). Bảng nào thuộc module nào thì chỉ module đó được ghi.
 
 ## 1. Sơ đồ
 
-Chỉ vẽ các bảng nghiệp vụ. Không vẽ bảng kỹ thuật: `mail_outbox`, `shedlock`, `refresh_token`, `iam_audit`, `flyway_schema_history`.
+Chỉ vẽ các bảng nghiệp vụ. Không vẽ bảng kỹ thuật: `mail_outbox`, `EVENT_PUBLICATION`, `shedlock`, `refresh_token`, `iam_audit`, `flyway_schema_history`.
 
 ```mermaid
 erDiagram

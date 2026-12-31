@@ -357,7 +357,7 @@ class ProjectMeBeApplicationTests {
     @Autowired
     private com.n3.mebe.notification.repository.IOutboxMailRepository outbox;
 
-    /** Đặt hàng ghi mail vào hộp thư đi cùng transaction (V8), và chỉ một instance giành được mail để gửi. */
+    /** Đặt hàng xong thì mail vào hộp thư đi (V8), và chỉ một instance giành được mail để gửi. */
     @Test
     void placedOrder_queuesMail_claimedOnce_onSqlServer() {
         PlaceOrderRequest request = new PlaceOrderRequest();
@@ -370,6 +370,7 @@ class ProjectMeBeApplicationTests {
                 "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY quantity DESC", Integer.class), 1)));
         String code = codCheckout.place(request, "it-outbox-key").getOrderCode();
 
+        eventually(() -> assertThat(mailsTo("outbox@mail.com")).isEqualTo(1));
         Map<String, Object> mail = jdbcTemplate.queryForMap("SELECT mail_id, body, [status] FROM mail_outbox WHERE recipient = 'outbox@mail.com'");
         assertThat(mail.get("status")).isEqualTo("PENDING");
         assertThat((String) mail.get("body")).contains(code).contains("Hộp");
@@ -381,7 +382,7 @@ class ProjectMeBeApplicationTests {
         assertThat(outbox.claim(id, pending, now, now.plusMinutes(5))).isZero();
     }
 
-    @Autowired
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private com.n3.mebe.wishlist.service.impl.WishListService wishListJobs;
     @Autowired
     private net.javacrumbs.shedlock.core.LockProvider lockProvider;
@@ -584,6 +585,96 @@ class ProjectMeBeApplicationTests {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.containsString("Đường dẫn danh mục đã tồn tại")));
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.n3.mebe.order.service.OrderMailer orderMailer;
+
+    /** Tạo mail xác nhận bị lỗi lần đầu: đơn vẫn còn, và mail phải tới được khách ở lần chạy lại, đúng một mail. */
+    @Test
+    void orderMailFailsOnce_isRetriedUntilQueued() {
+        Mockito.doThrow(new IllegalStateException("lỗi tạm thời")).doCallRealMethod().when(orderMailer).queueConfirmation(Mockito.any());
+
+        codCheckout.place(guestOrder("thulai@mail.com"), "it-retry-key");
+
+        eventually(() -> assertThat(mailsTo("thulai@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+        assertThat(mailsTo("thulai@mail.com")).isEqualTo(1);
+    }
+
+    /** Báo "đã có hàng" lỗi lần đầu thì khách đang chờ vẫn nhận được mail, không phải đợi tới nửa đêm. */
+    @Test
+    void backInStockFailsOnce_isRetried() {
+        int warehouse = jdbcTemplate.queryForObject("SELECT warehouse_id FROM warehouse WHERE is_online_source = 1", Integer.class);
+        int product = newProduct("Hàng khách đang chờ");
+        jdbcTemplate.update("INSERT INTO [user] (username, email, first_name, last_name, [status], role, point) "
+                + "VALUES ('cho-hang', 'chohang@mail.com', 'A', 'B', 'active', 'member', 0)");
+        jdbcTemplate.update("INSERT INTO wishlist (user_id, product_id, quantity, [status], estimated_date) "
+                + "SELECT user_id, ?, 1, N'Chờ thông báo', '2099-01-01' FROM [user] WHERE username = 'cho-hang'", product);
+        Mockito.doThrow(new IllegalStateException("lỗi tạm thời")).doCallRealMethod().when(wishListJobs).notifyBackInStock(product);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(s -> stockLedger.post(warehouse, Map.of(product, 5),
+                com.n3.mebe.inventory.entity.StockMovementType.OPENING, null, null));
+
+        eventually(() -> assertThat(mailsTo("chohang@mail.com")).isEqualTo(1));
+    }
+
+    @Autowired
+    private com.n3.mebe.inventory.service.StockLedger stockLedger;
+
+    private PlaceOrderRequest guestOrder(String email) {
+        PlaceOrderRequest request = new PlaceOrderRequest();
+        OrderUserCreateRequest guest = new OrderUserCreateRequest();
+        guest.setFirstName("Khách");
+        guest.setEmail(email);
+        request.setGuest(guest);
+        request.setShipAddress("1 Lê Lợi");
+        request.setItem(List.of(new OrderItemRequest(jdbcTemplate.queryForObject(
+                "SELECT TOP 1 product_id FROM product WHERE quantity >= 2 AND price > 0 ORDER BY quantity DESC", Integer.class), 1)));
+        return request;
+    }
+
+    private int mailsTo(String email) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mail_outbox WHERE recipient = ?", Integer.class, email);
+    }
+
+    /** App tắt khi đang xử lý: event nằm lại ở PROCESSING, không ai đụng tới. Phải được nhặt lên và chạy tiếp. */
+    @Test
+    void eventLeftByDeadInstance_isPickedUp() {
+        codCheckout.place(guestOrder("dodang@mail.com"), "it-crash-key");
+        eventually(() -> assertThat(mailsTo("dodang@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+        jdbcTemplate.update("DELETE FROM mail_outbox WHERE recipient = 'dodang@mail.com'");
+        int orderId = jdbcTemplate.queryForObject("SELECT order_id FROM [order] WHERE email = 'dodang@mail.com'", Integer.class);
+        assertThat(jdbcTemplate.update("UPDATE EVENT_PUBLICATION SET STATUS = 'PROCESSING', COMPLETION_DATE = NULL, "
+                + "PUBLICATION_DATE = DATEADD(MINUTE, -10, PUBLICATION_DATE), "
+                + "LAST_RESUBMISSION_DATE = DATEADD(MINUTE, -10, LAST_RESUBMISSION_DATE) "
+                + "WHERE SERIALIZED_EVENT = ?", "{\"orderId\":" + orderId + "}")).isEqualTo(1);
+
+        eventually(() -> assertThat(mailsTo("dodang@mail.com")).isEqualTo(1));
+        eventually(() -> assertThat(unfinishedEvents()).isZero());
+    }
+
+    /** Đơn không lưu được thì event cũng không được ở lại, nếu không khách nhận mail cho đơn không có. */
+    @Test
+    void rolledBackOrder_leavesNoEvent() {
+        int before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION", Integer.class);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
+            codCheckout.place(guestOrder("rollback@mail.com"), "it-rollback-event");
+            s.setRollbackOnly();
+        });
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION", Integer.class)).isEqualTo(before);
+        assertThat(mailsTo("rollback@mail.com")).isZero();
+    }
+
+    private int unfinishedEvents() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM EVENT_PUBLICATION WHERE STATUS <> 'COMPLETED'", Integer.class);
+    }
+
+    private static void eventually(org.awaitility.core.ThrowingRunnable check) {
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(check);
     }
 
     private interface Task {

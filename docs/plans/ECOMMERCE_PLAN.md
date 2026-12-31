@@ -91,7 +91,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 - [x] **db-rules**: database tự chặn dữ liệu sai (trùng, trống, số âm), tiền chứa được đơn trên 100 triệu, xoá sản phẩm không mất sổ kho, thêm index còn thiếu. Danh sách ở [DATABASE.md](../guides/DATABASE.md) mục 2.
 - [x] **order-no-entity**: `Order` và `OrderDetail` chỉ giữ id của khách, voucher, sản phẩm; không trỏ entity module khác.
 - [x] **module-api**: mỗi module có một gói `api` công khai, module khác chỉ gọi vào đó (mục 5).
-- [ ] **durable-events**: event giữa các module ghi vào DB cùng transaction, lỗi thì tự chạy lại.
+- [x] **durable-events**: event giữa các module ghi vào DB cùng transaction, lỗi thì tự chạy lại.
 - [ ] **ci-fe**: CI build và test FE cho mỗi lần push.
 
 *Xong khi:* đổi tên sản phẩm mà đơn cũ giữ nguyên; tắt app giữa lúc xử lý event, bật lại vẫn chạy tiếp; test cũ vẫn xanh.
@@ -212,7 +212,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 | Entity trỏ sang module khác | `Review`, `WishList` → `User`, `Product`; `StockTransferLine` → `Product`; `Warehouse` → `Branch` | Chỉ giữ id và ảnh chụp dữ liệu cần dùng (nhóm 8, 9) |
 | Module này dùng repository của module kia | `inventory → catalog`, `inventory → branch` (danh sách `NOT_YET_THROUGH_API` trong `ArchitectureTest`) | `product.quantity` về hẳn `inventory`; còn lại gọi qua `api`. Xoá hết ngoại lệ (nhóm 9) |
 | Câu JPQL đọc bảng của module khác, ArchUnit không thấy được | `IStaffBranchRepository`, `IIamUserRoleRepository`, `IStockLevelRepository`, `IStockMovementRepository` | Khi tách: hỏi qua `api`, hoặc giữ bản sao dữ liệu cần đọc |
-| Event chỉ nằm trong bộ nhớ | Các `@EventListener` | Mục **durable-events** (nhóm 1) |
+| `@EventListener` còn chạy cùng transaction với module phát | `StockService`, `WarehouseService`, `SessionRevokeListener`, `UserAccessEventListener` | Khi tách: đổi sang event bền, chấp nhận trễ một lúc |
 | Khoá ngoại nối bảng của các module | Phần lớn bảng | Bảng mới không tạo khoá ngoại sang module khác; bảng cũ gỡ khi tách |
 | Đặt hàng là một transaction chạm `order`, `inventory`, `voucher`, `payment` | `OrderService.placeOrder` | **Giữ nguyên.** Đây là lợi thế lớn nhất của monolith; bốn phần này tách sau cùng |
 
@@ -224,7 +224,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 4. Gọi dịch vụ ngoài luôn có timeout, và không nằm trong transaction DB.
 5. Không giữ trạng thái trong bộ nhớ app: chạy hai bản cùng lúc vẫn đúng.
 
-Event bền nên thử **Spring Modulith** trước: nó có sẵn sổ ghi event trong DB, và sau này đẩy được ra Kafka/RabbitMQ. Phải kiểm tra bản hợp với Spring Boot 4.2 rồi mới chốt; không hợp thì mở rộng cơ chế hộp thư đi đang có.
+Event bền dùng **Spring Modulith 2.2** (hợp với Spring Boot 4.2): nó có sẵn sổ ghi event trong DB, và sau này đẩy được ra Kafka/RabbitMQ. Nâng Spring Boot thì nâng cùng.
 
 ### Khi nào tách, tách gì trước
 
