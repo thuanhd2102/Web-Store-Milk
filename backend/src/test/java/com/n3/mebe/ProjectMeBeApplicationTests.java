@@ -533,9 +533,20 @@ class ProjectMeBeApplicationTests {
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM [order] WHERE voucher_id = ?", Integer.class, voucher)).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM voucher WHERE voucher_id = ?", Integer.class, voucher)).isEqualTo(99);
+        // Các câu đọc đơn theo id khách trên SQL Server thật
+        assertThat(orderQueries.getOrdersOfUser(user)).singleElement().satisfies(o -> {
+            assertThat(o.getUserId()).isEqualTo(user);
+            assertThat(o.getVoucherId()).isEqualTo(voucher);
+        });
+        assertThat(orderQueries.getOrdersListEmail("hamma@mail.com")).hasSize(1);
+        assertThat(orderQueries.getTracking(user).order()).singleElement()
+                .satisfies(o -> assertThat(o.items()).singleElement().satisfies(i -> assertThat(i.product().name()).isNotBlank()));
         assertThat(errors).hasSize(5).allSatisfy(e -> assertThat(e)
                 .hasMessage(com.n3.mebe.shared.exception.ErrorCode.VOUCHER_USED.getMessage()));
     }
+
+    @Autowired
+    private com.n3.mebe.order.service.IOrderQueryService orderQueries;
 
     @Autowired
     private com.n3.mebe.user.service.impl.UserAccountService userAccounts;

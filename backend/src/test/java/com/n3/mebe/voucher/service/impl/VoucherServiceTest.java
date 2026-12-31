@@ -142,7 +142,7 @@ class VoucherServiceTest {
     @Test
     void alreadyUsedByMember_isRejected() {
         givenVoucher(voucher("Percentage", 10, null, null));
-        when(voucherUsage.hasUsed(5, "CODE")).thenReturn(true);
+        when(voucherUsage.hasUsed(5, VOUCHER_ID)).thenReturn(true);
 
         assertError(() -> voucherService.quoteDiscount(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
     }
@@ -179,7 +179,7 @@ class VoucherServiceTest {
     void applyForOrder_usedByParallelOrderOfSameMember_isRejected() {
         givenVoucher(voucher("Percentage", 10, null, null));
         when(voucherRepository.consumeOne(VOUCHER_ID)).thenReturn(1);
-        when(voucherUsage.hasUsed(5, "CODE")).thenReturn(false, true);
+        when(voucherUsage.hasUsed(5, VOUCHER_ID)).thenReturn(false, true);
 
         assertError(() -> voucherService.applyForOrder(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
     }

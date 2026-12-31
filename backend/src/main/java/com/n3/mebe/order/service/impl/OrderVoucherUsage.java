@@ -12,7 +12,7 @@ public class OrderVoucherUsage implements VoucherUsage {
     private final IOrderRepository orderRepository;
 
     @Override
-    public boolean hasUsed(int userId, String voucherCode) {
-        return orderRepository.existsByVoucherVoucherCodeAndUserUserId(voucherCode, userId);
+    public boolean hasUsed(int userId, int voucherId) {
+        return orderRepository.existsByVoucherIdAndUserId(voucherId, userId);
     }
 }

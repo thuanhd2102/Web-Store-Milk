@@ -2,7 +2,6 @@ package com.n3.mebe.persistence;
 
 import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.catalog.entity.ProductStatus;
-import com.n3.mebe.catalog.mapper.ProductMapper;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse.TrackedOrder;
 import com.n3.mebe.order.entity.Order;
@@ -22,9 +21,7 @@ import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.repository.IPaymentRepository;
 import com.n3.mebe.payment.service.impl.PaymentService;
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.user.mapper.AddressMapper;
 import com.n3.mebe.user.service.IUserService;
-import com.n3.mebe.voucher.mapper.VoucherMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,7 +78,7 @@ class OrderSnapshotTest {
                 new OrderPricingService(productService, null), null, event -> { },
                 new PaymentService(paymentRepository), null);
         queryService = new OrderQueryService(orderRepository, orderDetailsRepository,
-                new OrderMapper(new VoucherMapper(), new AddressMapper()), new OrderDetailsMapper(new ProductMapper()));
+                new OrderMapper(), new OrderDetailsMapper());
     }
 
     @Test

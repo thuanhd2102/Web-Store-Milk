@@ -99,7 +99,7 @@ class OrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_CONFIRMATION);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
         assertThat(order.getOrderType()).isEqualTo(PaymentMethod.COD);
-        assertThat(order.getUser()).isNull();
+        assertThat(order.getUserId()).isNull();
         assertThat(order.getEmail()).isEqualTo("guest@example.com");
         assertThat(order.getOrderCode()).hasSize(8);
 
@@ -140,6 +140,7 @@ class OrderServiceTest {
         when(userService.getUserById(5)).thenReturn(user);
         givenCart(request, line(10, "100000", null, 3));
         Voucher voucher = new Voucher();
+        voucher.setVoucherId(7);
         voucher.setVoucherCode("GIAM30");
         when(voucherService.applyForOrder(7, new BigDecimal("300000"), 5))
                 .thenReturn(new VoucherDiscount(voucher, new BigDecimal("30000")));
@@ -148,13 +149,13 @@ class OrderServiceTest {
         Order order = orderService.placeOrder(request, PaymentMethod.VNPAY, paid);
 
         assertThat(order.getTotalAmount()).isEqualByComparingTo("270000");
-        assertThat(order.getVoucher()).isSameAs(voucher);
+        assertThat(order.getVoucherId()).isEqualTo(7);
         assertThat(order.getVoucherCode()).isEqualTo("GIAM30");
         assertThat(order.getSubtotal()).isEqualByComparingTo("300000");
         assertThat(order.getDiscountAmount()).isEqualByComparingTo("30000");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
-        assertThat(order.getUser()).isSameAs(user);
+        assertThat(order.getUserId()).isEqualTo(5);
         verify(paymentService).savePayment(order.getOrderId(), order.getTotalAmount(), PaymentMethod.VNPAY, paid);
     }
 
@@ -185,10 +186,8 @@ class OrderServiceTest {
         Order order = order(OrderStatus.PENDING_CONFIRMATION);
         order.setWarehouseId(3);
         order.setOrderCode("ABC");
-        Product product = new Product();
-        product.setProductId(10);
         OrderDetail detail = new OrderDetail();
-        detail.setProduct(product);
+        detail.setProductId(10);
         detail.setQuantity(2);
 
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
@@ -311,10 +310,8 @@ class OrderServiceTest {
         Order order = order(status);
         order.setWarehouseId(3);
         order.setOrderCode("ABC");
-        Product product = new Product();
-        product.setProductId(10);
         OrderDetail detail = new OrderDetail();
-        detail.setProduct(product);
+        detail.setProductId(10);
         detail.setQuantity(2);
         lenient().when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
         when(orderDetailsRepository.findByOrderOrderId(ORDER_ID)).thenReturn(List.of(detail));

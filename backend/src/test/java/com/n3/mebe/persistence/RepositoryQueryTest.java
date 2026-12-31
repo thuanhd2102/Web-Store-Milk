@@ -59,6 +59,8 @@ class RepositoryQueryTest {
     @Autowired
     private IOrderRepository orderRepository;
     @Autowired
+    private com.n3.mebe.order.repository.IOrderDetailsRepository orderDetailsRepository;
+    @Autowired
     private IProductRepository productRepository;
     @Autowired
     private IReviewRepository reviewRepository;
@@ -73,22 +75,7 @@ class RepositoryQueryTest {
     }
 
     @Test
-    void orderFindAll_loadsUsersInSameQuery() {
-        for (int i = 0; i < 3; i++) {
-            User user = persistUser("user" + i);
-            persistOrder(user, "ORD" + i, OrderStatus.PENDING_CONFIRMATION);
-        }
-        startCounting();
-
-        List<Order> orders = orderRepository.findAll();
-        orders.forEach(o -> o.getUser().getFirstName());
-
-        assertThat(orders).hasSize(3);
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
-    }
-
-    @Test
-    void findWithDetailsByUserId_fetchesDetailsAndProductsInOneQuery() {
+    void findWithDetailsByUserId_fetchesDetailsInOneQuery() {
         User user = persistUser("buyer");
         Product product = persistProduct("Sữa A");
         for (int i = 0; i < 2; i++) {
@@ -99,7 +86,7 @@ class RepositoryQueryTest {
         startCounting();
 
         List<Order> orders = orderRepository.findWithDetailsByUserId(user.getUserId());
-        orders.forEach(o -> o.getOrderDetails().forEach(d -> d.getProduct().getSlug()));
+        orders.forEach(o -> o.getOrderDetails().forEach(OrderDetail::getProductName));
 
         assertThat(orders).hasSize(2); // DISTINCT: không bị nhân bản theo số chi tiết
         assertThat(orders.get(0).getOrderDetails()).hasSize(2);
@@ -222,6 +209,44 @@ class RepositoryQueryTest {
         assertThat(reloaded.getBirthOfDate()).isEqualTo("2000-02-29");
     }
 
+    /** Số câu SQL không được tăng theo số khách hay số món. */
+    @Test
+    void readingOrders_costsAFixedNumberOfQueries() {
+        for (int i = 0; i < 5; i++) {
+            User user = persistUser("khach" + i);
+            Address address = new Address();
+            address.setUser(user);
+            address.setAddress("Số " + i);
+            em.persist(address);
+            Order order = persistOrder(user, "ORD-Q" + i, OrderStatus.PROCESSING);
+            for (int k = 0; k < 4; k++) persistDetail(order, persistProduct("Món " + i + k));
+        }
+        Order first = orderRepository.findByOrderCode("ORD-Q0");
+        int orderId = first.getOrderId();
+        int userId = first.getUserId();
+        var queries = orderQueries();
+
+        startCounting();
+        queries.getOrdersPage(0, 20);
+        long page = statistics.getPrepareStatementCount();
+        startCounting();
+        queries.getOrderDetailsById(orderId);
+        long details = statistics.getPrepareStatementCount();
+        startCounting();
+        queries.getTracking(userId);
+        long tracking = statistics.getPrepareStatementCount();
+
+        assertThat(page).isEqualTo(1);
+        assertThat(details).isEqualTo(2);
+        assertThat(tracking).isEqualTo(1);
+    }
+
+    private com.n3.mebe.order.service.impl.OrderQueryService orderQueries() {
+        return new com.n3.mebe.order.service.impl.OrderQueryService(orderRepository, orderDetailsRepository,
+                new com.n3.mebe.order.mapper.OrderMapper(),
+                new com.n3.mebe.order.mapper.OrderDetailsMapper());
+    }
+
     private void startCounting() {
         em.flush();
         em.clear();
@@ -239,7 +264,7 @@ class RepositoryQueryTest {
 
     private Order persistOrder(User user, String code, OrderStatus status) {
         Order order = new Order();
-        order.setUser(user);
+        order.setUserId(user.getUserId());
         order.setOrderCode(code);
         order.setStatus(status);
         order.setTotalAmount(new BigDecimal("100000"));
@@ -249,7 +274,7 @@ class RepositoryQueryTest {
     private void persistDetail(Order order, Product product) {
         OrderDetail detail = new OrderDetail();
         detail.setOrder(order);
-        detail.setProduct(product);
+        detail.setProductId(product.getProductId());
         detail.setProductName(product.getName());
         detail.setQuantity(1);
         detail.setPrice(new BigDecimal("50000"));

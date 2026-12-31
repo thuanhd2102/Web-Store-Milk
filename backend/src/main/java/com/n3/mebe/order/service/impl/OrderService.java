@@ -87,7 +87,7 @@ public class OrderService implements IOrderService {
     private void restock(Order order) {
         Map<Integer, Integer> quantities = new TreeMap<>();
         orderDetailsRepository.findByOrderOrderId(order.getOrderId()).forEach(item ->
-                quantities.merge(item.getProduct().getProductId(), item.getQuantity(), Integer::sum));
+                quantities.merge(item.getProductId(), item.getQuantity(), Integer::sum));
         stockService.returnSale(order.getWarehouseId(), quantities, order.getOrderCode());
     }
 
@@ -152,7 +152,7 @@ public class OrderService implements IOrderService {
         order.setStatus(cod ? OrderStatus.PENDING_CONFIRMATION : OrderStatus.PROCESSING);
         order.setPaymentStatus(cod ? PaymentStatus.UNPAID : PaymentStatus.PAID);
         order.setOrderType(paymentMethod);
-        order.setVoucher(voucher != null ? voucher.voucher() : null);
+        order.setVoucherId(voucher != null ? voucher.voucher().getVoucherId() : null);
         order.setVoucherCode(voucher != null ? voucher.voucher().getVoucherCode() : null);
         order.setSubtotal(cart.subtotal());
         order.setDiscountAmount(quote.discount());
@@ -173,7 +173,7 @@ public class OrderService implements IOrderService {
         for (PricedLine line : cart.lines()) {
             OrderDetail detail = new OrderDetail();
             detail.setOrder(order);
-            detail.setProduct(line.product());
+            detail.setProductId(line.product().getProductId());
             detail.setProductName(line.product().getName());
             detail.setProductImage(line.product().getImages());
             detail.setQuantity(line.quantity());
@@ -193,7 +193,7 @@ public class OrderService implements IOrderService {
     private Integer applyBuyer(Order order, PlaceOrderRequest request) {
         OrderUserCreateRequest guest = request.getGuest();
         if (guest != null) {
-            order.setUser(null);
+            order.setUserId(null);
             order.setFirstName(guest.getFirstName());
             order.setLastName(guest.getLastName());
             order.setEmail(guest.getEmail());
@@ -201,7 +201,7 @@ public class OrderService implements IOrderService {
             return null;
         }
         User user = userService.getUserById(request.getUserId());
-        order.setUser(user);
+        order.setUserId(user.getUserId());
         order.setFirstName(user.getFirstName());
         order.setLastName(user.getLastName());
         order.setEmail(user.getEmail());

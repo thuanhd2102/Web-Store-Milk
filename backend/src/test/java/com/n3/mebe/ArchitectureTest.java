@@ -63,6 +63,19 @@ class ArchitectureTest {
             "không dùng repository của module khác", (from, to) -> !to.getPackageName().contains(".repository")
                     || SHARED_REPOSITORIES.contains(from + " -> " + module(to))));
 
+    /**
+     * Entity chỉ giữ id của dữ liệu thuộc module khác, không trỏ thẳng vào entity của nó: tách module ra service riêng
+     * thì liên kết đó không còn. Danh sách dưới là phần chưa làm, chỉ được bớt đi (catalog-no-entity, inventory-no-entity).
+     */
+    private static final Set<String> ENTITIES_STILL_LINKED = Set.of("Review", "WishList", "StockTransferLine", "Warehouse");
+
+    @ArchTest
+    static final ArchRule entitiesKeepOnlyIdsOfOtherModules = classes().that().areAnnotatedWith(jakarta.persistence.Entity.class)
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("chưa có trong danh sách chờ",
+                    (JavaClass c) -> !ENTITIES_STILL_LINKED.contains(c.getSimpleName())))
+            .should(dependOnOtherModules("chỉ giữ id của module khác",
+                    (from, to) -> !to.isAnnotatedWith(jakarta.persistence.Entity.class)));
+
     @ArchTest
     static final ArchRule implementationsStayInsideTheirModule = classes().should(dependOnOtherModules(
             "không dùng class trong gói impl của module khác", (from, to) -> !to.getPackageName().endsWith(".impl")));

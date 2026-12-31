@@ -1,13 +1,12 @@
 package com.n3.mebe.order.service.impl;
 
-import com.n3.mebe.catalog.entity.Product;
 import com.n3.mebe.order.dto.response.OrderContactResponse;
 import com.n3.mebe.order.dto.response.OrderDetailsResponse;
 import com.n3.mebe.order.dto.response.OrderResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse.TrackedItem;
 import com.n3.mebe.order.dto.response.OrderTrackingResponse.TrackedOrder;
-import com.n3.mebe.order.dto.response.OrderTrackingResponse.TrackedProduct;
+import com.n3.mebe.order.dto.response.OrderedProduct;
 import com.n3.mebe.order.entity.Order;
 import com.n3.mebe.order.entity.OrderDetail;
 import com.n3.mebe.order.mapper.OrderDetailsMapper;
@@ -53,17 +52,17 @@ public class OrderQueryService implements IOrderQueryService {
 
     @Override
     public List<OrderResponse> getOrdersOfUser(int userId) {
-        return toResponses(orderRepository.findByUserUserId(userId));
+        return toResponses(orderRepository.findByUserId(userId));
     }
 
     @Override
     public List<OrderResponse> getOrdersListEmail(String email) {
-        return toResponses(orderRepository.findByUserEmail(email));
+        return toResponses(orderRepository.findByEmail(email));
     }
 
     @Override
     public List<OrderResponse> getOrdersListPhone(String phone) {
-        return toResponses(orderRepository.findByUserPhoneNumber(phone));
+        return toResponses(orderRepository.findByPhoneNumber(phone));
     }
 
     @Override
@@ -90,7 +89,7 @@ public class OrderQueryService implements IOrderQueryService {
 
     @Override
     public OrderTrackingResponse getTracking(int userId) {
-        // 1 query lấy đơn + chi tiết + sản phẩm
+        // Đơn đã tự lưu tên, ảnh, giá nên không cần hỏi thêm module nào
         return new OrderTrackingResponse(userId, orderRepository.findWithDetailsByUserId(userId).stream()
                 .map(o -> new TrackedOrder(o.getOrderId(), o.getStatus(), o.getCreatedAt(), o.getTotalAmount(),
                         o.getOrderDetails().stream().map(OrderQueryService::toTrackedItem).toList()))
@@ -108,10 +107,7 @@ public class OrderQueryService implements IOrderQueryService {
     }
 
     private static TrackedItem toTrackedItem(OrderDetail detail) {
-        Product product = detail.getProduct();
-        return new TrackedItem(detail.getOdId(),
-                new TrackedProduct(product.getProductId(), product.getSlug(), detail.getProductName(),
-                        detail.getProductImage()),
+        return new TrackedItem(detail.getOdId(), OrderedProduct.of(detail),
                 detail.getQuantity(), detail.getPrice(), detail.getSalePrice());
     }
 }

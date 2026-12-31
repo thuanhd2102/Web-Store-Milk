@@ -13,10 +13,6 @@ public record OrderTrackingResponse(int userId, List<TrackedOrder> order) {
                                List<TrackedItem> items) {
     }
 
-    public record TrackedItem(int odId, TrackedProduct product, int quantity, BigDecimal price, BigDecimal salePrice) {
-    }
-
-    /** Tên, ảnh là của lúc mua. */
-    public record TrackedProduct(int productId, String slug, String name, String images) {
+    public record TrackedItem(int odId, OrderedProduct product, int quantity, BigDecimal price, BigDecimal salePrice) {
     }
 }

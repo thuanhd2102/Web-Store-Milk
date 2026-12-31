@@ -7,7 +7,6 @@ import com.n3.mebe.payment.entity.PaymentStatus;
 
 
 import com.n3.mebe.user.entity.User;
-import com.n3.mebe.voucher.dto.response.VoucherResponse;
 import jakarta.persistence.Column;
 import lombok.Builder;
 import lombok.Data;
@@ -18,14 +17,15 @@ import java.time.Instant;
 public class OrderResponse {
 
     private int orderId;
-    private OrderUserResponse user;
+    /** Null: khách vãng lai. */
+    private Integer userId;
 
     private String firstName;
     private String lastName;
     private String email;
     private String phoneNumber;
 
-    private VoucherResponse voucher;
+    private Integer voucherId;
     private String orderCode;
     private String shipAddress;
     private OrderStatus status;

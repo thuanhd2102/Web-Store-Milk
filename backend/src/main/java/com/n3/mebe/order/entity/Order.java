@@ -1,10 +1,8 @@
 package com.n3.mebe.order.entity;
 
 import java.math.BigDecimal;
-import com.n3.mebe.user.entity.User;
 import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.entity.PaymentStatus;
-import com.n3.mebe.voucher.entity.Voucher;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -32,9 +30,9 @@ public class Order {
     @Column(name = "order_id")
     int orderId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    User user;
+    /** Chỉ giữ id: tên, email, điện thoại lúc mua đã chép vào đơn. Null: khách vãng lai. */
+    @Column(name = "user_id")
+    Integer userId;
 
     @Column(name = "first_name")
     String firstName;
@@ -47,9 +45,8 @@ public class Order {
     @Column(name = "phone")
     String phoneNumber;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_id")
-    Voucher voucher;
+    @Column(name = "voucher_id")
+    Integer voucherId;
 
     @Column(name = "order_code")
     String orderCode;

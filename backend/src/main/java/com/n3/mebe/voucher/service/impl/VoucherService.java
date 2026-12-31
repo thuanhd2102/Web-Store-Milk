@@ -63,7 +63,7 @@ public class VoucherService implements IVoucherService {
     // <editor-fold default state="collapsed" desc="Check Used Voucher">
     @Override
     public boolean checkUsedVoucher(String code, int userId) {
-        boolean check = voucherUsage.hasUsed(userId, code);
+        boolean check = voucherUsage.hasUsed(userId, getVoucherByCode(code).getVoucherId());
         if (check){
             throw new AppException(ErrorCode.VOUCHER_USED);
         }else
@@ -114,7 +114,7 @@ public class VoucherService implements IVoucherService {
     }
 
     private void requireNotUsed(Voucher voucher, Integer userId) {
-        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherCode())) {
+        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherId())) {
             throw new AppException(ErrorCode.VOUCHER_USED);
         }
     }

@@ -6,5 +6,5 @@ package com.n3.mebe.voucher.service;
  */
 public interface VoucherUsage {
 
-    boolean hasUsed(int userId, String voucherCode);
+    boolean hasUsed(int userId, int voucherId);
 }
