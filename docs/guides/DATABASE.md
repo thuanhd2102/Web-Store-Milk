@@ -1,6 +1,6 @@
 # Database của Me&Be
 
-Rà ngày 2026-12-31, tính tới migration V11. Bảng nào thuộc module nào thì chỉ module đó được ghi.
+Tính tới migration V12 (2026-12-31). Bảng nào thuộc module nào thì chỉ module đó được ghi.
 
 ## 1. Sơ đồ
 
@@ -52,40 +52,30 @@ erDiagram
 | `iam` | iam_* |
 | `wishlist` | wishlist |
 
-Sơ đồ vẽ quan hệ **đúng ra phải có**. Ở các bảng đời đầu (V1, V2), database chưa bắt buộc điều đó, xem mục 2.
+## 2. Các chỗ yếu đã sửa (V12)
 
-## 2. Chỗ yếu
+Các bảng từ V4 về sau có đủ `NOT NULL`, `UNIQUE`, `CHECK`, index. Các bảng đời đầu (V1, V2) gần như không có, mọi quy tắc đều dựa vào code. Code kiểm tra rồi mới ghi, nên hai request cùng lúc có thể cùng qua bước kiểm tra. V12 đưa các quy tắc đó xuống database; code vẫn kiểm tra trước để báo lỗi dễ hiểu.
 
-Các bảng từ V4 về sau có đủ `NOT NULL`, `UNIQUE`, `CHECK`, index. Các bảng đời đầu gần như không có, nên mọi quy tắc đều dựa vào code. Code kiểm tra rồi mới ghi, nên hai request cùng lúc có thể cùng qua bước kiểm tra.
+| # | Lỗi từng xảy ra (đã tái hiện bằng test trên SQL Server) | Cách sửa |
+|---|---|---|
+| 1 | Xoá hẳn sản phẩm chưa có đơn thì sổ kho của nó mất theo | Bỏ `ON DELETE CASCADE`. Có sổ kho, đơn hoặc đánh giá thì API trả 409 và nhắc chuyển sang "Không còn bán" |
+| 2 | Hai người đăng ký cùng `username` cùng lúc: cả hai tạo được, sau đó tìm theo tên ra nhiều dòng nên không ai đăng nhập được | Unique index, bỏ qua dòng trống. Số điện thoại cũng vậy |
+| 3 | Hai voucher trùng mã | Unique index |
+| 4 | Một khách đặt 6 đơn cùng lúc, cả 6 đơn đều được giảm bằng mã chỉ dùng một lần | Trừ lượt trước (khoá dòng voucher), rồi hỏi lại "đã dùng chưa" |
+| 5 | Đơn từ 100 triệu trở lên không lưu được | Tiền là `DECIMAL(19,2)` |
+| 6 | Dòng hàng không thuộc đơn nào, số lượng âm, tồn âm, điểm đánh giá 999, trạng thái tuỳ ý | `NOT NULL` và `CHECK` |
+| 7 | Hai danh mục trùng đường dẫn thì mở danh mục báo lỗi | `slug` rút còn 255 ký tự rồi thêm unique index |
+| 8 | Khoá ngoại không có index | Thêm 8 index |
 
-Cột "Đã thử" là ghi thẳng dữ liệu sai vào một database nháp chạy SQL Server.
+**Khi thêm quy tắc mới:**
 
-### Nặng: sai tiền, mất dữ liệu, không dùng được
+- Thêm một trạng thái vào enum thì phải kèm migration sửa `CHECK` tương ứng. Quên thì test `statusChecks_acceptEveryEnumLabel` đỏ.
+- Unique index mới muốn có thông báo riêng thì thêm tên vào `DuplicateKeys.java`. Không thêm thì người dùng thấy câu "tải lại và thử lại".
+- Migration dừng nếu dữ liệu đang vi phạm, không tự gộp hay xoá. Cần xem rồi sửa tay dữ liệu, sau đó chạy lại.
 
-| # | Chỗ yếu | Lỗi gì sẽ xảy ra | Đã thử | Cách sửa |
-|---|---|---|---|---|
-| 1 | Xoá hẳn sản phẩm thì sổ kho của nó bị xoá theo (`ON DELETE CASCADE`) | Mất lịch sử nhập xuất, không đối chiếu được. Chỉ gặp với sản phẩm chưa có đơn nào, vì có đơn thì khoá ngoại chặn | Sổ kho còn 0 dòng | Bỏ cascade; đã có sổ kho thì chỉ cho "ngừng bán" |
-| 2 | `username` không bắt buộc duy nhất | Hai người đăng ký cùng tên cùng lúc: tìm theo tên ra hai dòng nên **cả hai không đăng nhập được** | Ghi được 2 dòng trùng | `UNIQUE` |
-| 3 | `voucher_code` không bắt buộc duy nhất | Hai mã trùng thì tra mã báo lỗi | Ghi được 2 dòng trùng | `UNIQUE` |
-| 4 | "Mỗi khách dùng mã một lần" chỉ kiểm tra trước khi trừ lượt | Một khách đặt hai đơn cùng lúc có thể dùng một mã hai lần | Chưa thử, suy ra từ code | Trừ lượt trước (khoá dòng voucher), kiểm tra sau |
-| 5 | Tiền là `DECIMAL(10,2)`, tối đa 99.999.999,99 | Đơn từ 100 triệu trở lên không lưu được | Lỗi tràn số | `DECIMAL(19,2)` |
+### Index: đo được gì
 
-### Vừa: database nhận dữ liệu vô nghĩa
-
-| # | Chỗ yếu | Đã thử | Cách sửa |
-|---|---|---|---|
-| 6 | Dòng hàng không thuộc đơn nào, số lượng âm, giá âm | Ghi được | `NOT NULL`, `CHECK (quantity > 0)` |
-| 7 | `product.quantity` âm. `stock_level.on_hand` thì đã chặn | Ghi được | `CHECK (quantity >= 0)` |
-| 8 | Trạng thái đơn, thanh toán là chữ tuỳ ý | Ghi được "Bay lên trời" | `NOT NULL`, `CHECK` theo danh sách |
-| 9 | Điểm đánh giá 999. API đã chặn 1–5 | Ghi được | `CHECK (rate BETWEEN 1 AND 5)` |
-| 10 | `slug` danh mục là `NVARCHAR(MAX)`, trùng được. Trùng thì mở danh mục báo lỗi | Ghi được | Rút còn `NVARCHAR(200)` rồi `UNIQUE` |
-| 11 | Số điện thoại trùng được dù code có kiểm tra | Ghi được | `UNIQUE`, bỏ qua dòng trống |
-
-### Nhẹ bây giờ, nặng khi nhiều dữ liệu: thiếu index
-
-SQL Server **không** tự tạo index cho khoá ngoại. 12 cột khoá ngoại ở các bảng đời đầu đều thiếu.
-
-Đo mở lịch sử mua của một khách, 200.000 đơn và 600.000 dòng hàng:
+Mở lịch sử mua của một khách, 200.000 đơn và 600.000 dòng hàng:
 
 | | Số trang phải đọc | Thời gian |
 |---|---|---|
@@ -94,7 +84,7 @@ SQL Server **không** tự tạo index cho khoá ngoại. 12 cột khoá ngoại
 
 Lần đo này dữ liệu nằm sẵn trong bộ nhớ và chỉ có một người dùng, nên 30 ms trông vẫn nhanh. Con số đáng nhìn là số trang: nó tăng theo tổng số đơn của cả shop chứ không theo số đơn của khách đó.
 
-Nên thêm: `order(user_id)`, `order_detail(order_id)`, `order_detail(product_id)`, `payment(order_id)`, `product(subcategory_id)`, `review(product_id)`, `wishlist(product_id)`, `address(user_id)`. Các cột còn lại (`order.voucher_id`, `review.user_id`, `wishlist.user_id`, `subcategory.parent_id`) để sau: ít dòng hoặc ít truy vấn, mà mỗi index đều làm chậm lúc ghi.
+Bốn khoá ngoại chưa đánh index: `order.voucher_id`, `review.user_id`, `wishlist.user_id`, `subcategory.parent_id`. Ít dòng hoặc ít truy vấn, mà mỗi index đều làm chậm lúc ghi.
 
 ## 3. Chỗ nhìn lạ nhưng đúng
 

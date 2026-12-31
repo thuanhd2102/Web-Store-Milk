@@ -1,6 +1,7 @@
 package com.n3.mebe.catalog.service.impl;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import com.n3.mebe.shared.dto.Paging;
 import com.n3.mebe.shared.dto.PageResponse;
@@ -134,7 +135,13 @@ public class ProductService implements IProductService {
     @Override
     @Transactional
     public void deleteProductReal(int id) {
-        productRepository.deleteById(id);
+        // Module này không biết ai đang dùng sản phẩm (đơn, sổ kho...), nên hỏi database: khoá ngoại sẽ chặn
+        try {
+            productRepository.deleteById(id);
+            productRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.PRODUCT_HAS_HISTORY);
+        }
     }// </editor-fold>
 
 

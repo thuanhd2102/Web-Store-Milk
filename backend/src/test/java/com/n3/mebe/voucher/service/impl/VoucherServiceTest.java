@@ -174,6 +174,16 @@ class VoucherServiceTest {
                 ErrorCode.VOUCHER_OUT_OF_USES);
     }
 
+    /** Đơn khác của cùng khách commit xen giữa: lần hỏi đầu chưa thấy, hỏi lại sau khi khoá thì thấy. */
+    @Test
+    void applyForOrder_usedByParallelOrderOfSameMember_isRejected() {
+        givenVoucher(voucher("Percentage", 10, null, null));
+        when(voucherRepository.consumeOne(VOUCHER_ID)).thenReturn(1);
+        when(voucherUsage.hasUsed(5, "CODE")).thenReturn(false, true);
+
+        assertError(() -> voucherService.applyForOrder(VOUCHER_ID, money("100000"), 5), ErrorCode.VOUCHER_USED);
+    }
+
     @Test
     void invalidVoucher_neverConsumesAUse() {
         Voucher v = voucher("Percentage", 10, null, null);

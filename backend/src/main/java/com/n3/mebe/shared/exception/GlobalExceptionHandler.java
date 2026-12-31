@@ -6,6 +6,7 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -46,6 +47,14 @@ public class GlobalExceptionHandler {
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(apiResponse);
     }
+
+    // Trùng giá trị do hai người ghi cùng lúc -> thông báo như lúc code tự kiểm tra; còn lại là lỗi của mình -> 500
+    @ExceptionHandler(value = DataIntegrityViolationException.class)
+    ResponseEntity<ApiResponse<Object>> handleDataIntegrity(DataIntegrityViolationException e, HttpServletRequest request) {
+        return DuplicateKeys.find(e).map(code -> handleAppException(new AppException(code)))
+                .orElseGet(() -> handleRuntimeException(e, request));
+    }
+
     // @Version lệch: bản ghi đã bị request khác sửa trong lúc này -> 409, client tải lại rồi thử lại
     @ExceptionHandler(value = {ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
     ResponseEntity<ApiResponse<Object>> handleOptimisticLock(Exception e) {

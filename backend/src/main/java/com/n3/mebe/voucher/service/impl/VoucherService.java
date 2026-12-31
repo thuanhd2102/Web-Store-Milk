@@ -94,9 +94,7 @@ public class VoucherService implements IVoucherService {
             throw new AppException(ErrorCode.VOUCHER_MINIMUM_NOT_REACHED);
         }
         // Mỗi member chỉ dùng 1 mã 1 lần (giữ quy tắc của checkUsedVoucher)
-        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherCode())) {
-            throw new AppException(ErrorCode.VOUCHER_USED);
-        }
+        requireNotUsed(voucher, userId);
 
         return new VoucherDiscount(voucher, calculateDiscount(voucher, subtotal));
     }
@@ -109,7 +107,16 @@ public class VoucherService implements IVoucherService {
         if (iVoucherRepository.consumeOne(voucherId) == 0) {
             throw new AppException(ErrorCode.VOUCHER_OUT_OF_USES);
         }
+        // Câu UPDATE trên đã khoá dòng voucher, đơn khác dùng mã này phải chờ. Hỏi lại sau khi có khoá mới thấy đơn
+        // vừa commit của chính khách này; lần hỏi trong quoteDiscount là lúc chưa khoá.
+        requireNotUsed(result.voucher(), userId);
         return result;
+    }
+
+    private void requireNotUsed(Voucher voucher, Integer userId) {
+        if (userId != null && voucherUsage.hasUsed(userId, voucher.getVoucherCode())) {
+            throw new AppException(ErrorCode.VOUCHER_USED);
+        }
     }
 
     /**
