@@ -6,7 +6,6 @@ import com.n3.mebe.payment.entity.PaymentMethod;
 import com.n3.mebe.payment.entity.PaymentStatus;
 
 
-import com.n3.mebe.user.entity.User;
 import jakarta.persistence.Column;
 import lombok.Builder;
 import lombok.Data;
