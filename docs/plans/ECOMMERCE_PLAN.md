@@ -88,6 +88,7 @@ Mỗi nhóm nghiệp vụ một nhánh, làm lần lượt. **Xong nhóm 1 đế
 ### 1. Nền tảng (`refactor/core`)
 
 - [x] **order-snapshot**: đơn tự lưu tên hàng, ảnh, giá, mã voucher, tạm tính, giảm giá, phí ship. Admin sửa sản phẩm thì đơn cũ không đổi. Điền dữ liệu cho đơn cũ bằng migration.
+- [ ] **db-rules**: database tự chặn dữ liệu sai (trùng, trống, số âm), tiền chứa được đơn trên 100 triệu, xoá sản phẩm không mất sổ kho, thêm index còn thiếu. Danh sách ở [DATABASE.md](../guides/DATABASE.md) mục 2.
 - [ ] **order-no-entity**: `Order` và `OrderDetail` chỉ giữ id của khách, voucher, sản phẩm; không trỏ entity module khác.
 - [ ] **module-api**: mỗi module có một gói `api` công khai, module khác chỉ gọi vào đó (mục 5).
 - [ ] **durable-events**: event giữa các module ghi vào DB cùng transaction, lỗi thì tự chạy lại.

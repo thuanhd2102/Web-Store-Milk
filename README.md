@@ -71,5 +71,6 @@ cd backend
 ## Đọc tiếp
 
 - [Học Spring bằng dự án này](docs/guides/LEARN_SPRING.md)
+- [Database: sơ đồ và chỗ yếu](docs/guides/DATABASE.md)
 - [Phân quyền](docs/guides/IAM.md)
 - [Kế hoạch e-commerce](docs/plans/ECOMMERCE_PLAN.md)
